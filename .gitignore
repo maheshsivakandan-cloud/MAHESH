@@ -1,0 +1,4 @@
+__pycache__/
+*.pyc
+train.log
+.DS_Store

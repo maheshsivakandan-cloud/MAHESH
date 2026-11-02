@@ -1,0 +1,77 @@
+scheme,model,event,unit_id,district,region,flood_days,days_alarmed,detected,onset_alarm,lead_days,max_prob
+backtest_2014_kelantan,rain_threshold,E2014_DEC|K01,K01,Kota Bharu,east_coast,17,8,True,False,0,0.9974494800863253
+backtest_2014_kelantan,rain_threshold,E2014_DEC|K02,K02,Pasir Mas,east_coast,17,5,True,False,0,0.9964973730297724
+backtest_2014_kelantan,rain_threshold,E2014_DEC|K03,K03,Tanah Merah,east_coast,17,10,True,False,0,0.998042669798395
+backtest_2014_kelantan,rain_threshold,E2014_DEC|K04,K04,Machang,east_coast,17,10,True,False,0,0.9980403684107387
+backtest_2014_kelantan,rain_threshold,E2014_DEC|K05,K05,Kuala Krai,east_coast,17,8,True,False,0,0.9984335226160173
+backtest_2014_kelantan,rain_threshold,E2014_DEC|K06,K06,Gua Musang,east_coast,17,5,True,False,0,0.9988249118683902
+backtest_2014_kelantan,rain_threshold,E2014_DEC|T01,T01,Kuala Terengganu,east_coast,19,10,True,False,0,0.9990213348991975
+backtest_2014_kelantan,rain_threshold,E2014_DEC|T02,T02,Hulu Terengganu,east_coast,19,10,True,False,0,0.998828811243412
+backtest_2014_kelantan,rain_threshold,E2014_DEC|T03,T03,Dungun,east_coast,17,9,True,False,0,0.9970845481049563
+backtest_2014_kelantan,rain_threshold,E2014_DEC|T04,T04,Besut,east_coast,19,8,True,False,0,0.9984378051161883
+backtest_2014_kelantan,climatology,E2014_DEC|K01,K01,Kota Bharu,east_coast,17,16,True,True,7,0.06296296296296296
+backtest_2014_kelantan,climatology,E2014_DEC|K02,K02,Pasir Mas,east_coast,17,16,True,True,7,0.17333333333333334
+backtest_2014_kelantan,climatology,E2014_DEC|K03,K03,Tanah Merah,east_coast,17,16,True,True,7,0.1
+backtest_2014_kelantan,climatology,E2014_DEC|K04,K04,Machang,east_coast,17,16,True,True,7,0.06985294117647059
+backtest_2014_kelantan,climatology,E2014_DEC|K05,K05,Kuala Krai,east_coast,17,16,True,True,7,0.0967741935483871
+backtest_2014_kelantan,climatology,E2014_DEC|K06,K06,Gua Musang,east_coast,17,0,False,False,0,0.0038022813688212928
+backtest_2014_kelantan,climatology,E2014_DEC|T01,T01,Kuala Terengganu,east_coast,19,18,True,True,7,0.054945054945054944
+backtest_2014_kelantan,climatology,E2014_DEC|T02,T02,Hulu Terengganu,east_coast,19,18,True,True,7,0.07913669064748201
+backtest_2014_kelantan,climatology,E2014_DEC|T03,T03,Dungun,east_coast,17,16,True,True,7,0.11764705882352941
+backtest_2014_kelantan,climatology,E2014_DEC|T04,T04,Besut,east_coast,19,18,True,True,7,0.11702127659574468
+backtest_2014_kelantan,random_forest,E2014_DEC|K01,K01,Kota Bharu,east_coast,17,10,True,False,0,0.9993605577226288
+backtest_2014_kelantan,random_forest,E2014_DEC|K02,K02,Pasir Mas,east_coast,17,11,True,False,0,0.9993463641355396
+backtest_2014_kelantan,random_forest,E2014_DEC|K03,K03,Tanah Merah,east_coast,17,11,True,False,0,0.9998030690542843
+backtest_2014_kelantan,random_forest,E2014_DEC|K04,K04,Machang,east_coast,17,11,True,False,0,0.9998030690542843
+backtest_2014_kelantan,random_forest,E2014_DEC|K05,K05,Kuala Krai,east_coast,17,10,True,False,0,0.9997886790533549
+backtest_2014_kelantan,random_forest,E2014_DEC|K06,K06,Gua Musang,east_coast,17,0,False,False,0,0.35914394731860133
+backtest_2014_kelantan,random_forest,E2014_DEC|T01,T01,Kuala Terengganu,east_coast,19,13,True,False,0,0.9884883522760721
+backtest_2014_kelantan,random_forest,E2014_DEC|T02,T02,Hulu Terengganu,east_coast,19,10,True,False,0,0.9925889785303665
+backtest_2014_kelantan,random_forest,E2014_DEC|T03,T03,Dungun,east_coast,17,12,True,False,0,0.9961380436334237
+backtest_2014_kelantan,random_forest,E2014_DEC|T04,T04,Besut,east_coast,19,12,True,False,0,0.999770868575802
+backtest_2014_kelantan,xgboost,E2014_DEC|K01,K01,Kota Bharu,east_coast,17,12,True,False,0,0.9976987242698669
+backtest_2014_kelantan,xgboost,E2014_DEC|K02,K02,Pasir Mas,east_coast,17,12,True,False,0,0.9990478157997131
+backtest_2014_kelantan,xgboost,E2014_DEC|K03,K03,Tanah Merah,east_coast,17,10,True,False,0,0.9973942041397095
+backtest_2014_kelantan,xgboost,E2014_DEC|K04,K04,Machang,east_coast,17,10,True,False,0,0.9975479245185852
+backtest_2014_kelantan,xgboost,E2014_DEC|K05,K05,Kuala Krai,east_coast,17,10,True,False,0,0.9963988065719604
+backtest_2014_kelantan,xgboost,E2014_DEC|K06,K06,Gua Musang,east_coast,17,0,False,False,0,0.6840916275978088
+backtest_2014_kelantan,xgboost,E2014_DEC|T01,T01,Kuala Terengganu,east_coast,19,12,True,False,0,0.9963306784629822
+backtest_2014_kelantan,xgboost,E2014_DEC|T02,T02,Hulu Terengganu,east_coast,19,10,True,False,0,0.9953728318214417
+backtest_2014_kelantan,xgboost,E2014_DEC|T03,T03,Dungun,east_coast,17,15,True,False,0,0.9972611665725708
+backtest_2014_kelantan,xgboost,E2014_DEC|T04,T04,Besut,east_coast,19,12,True,False,0,0.9958779811859131
+backtest_2021_klang,rain_threshold,E2021_DEC3|K05,K05,Kuala Krai,east_coast,1,0,False,False,0,0.12649304875660858
+backtest_2021_klang,rain_threshold,E2021_DEC3|T03,T03,Dungun,east_coast,2,0,False,True,7,0.4227405247813411
+backtest_2021_klang,rain_threshold,E2021_DEC|K06,K06,Gua Musang,east_coast,1,0,False,False,0,0.38797493145319234
+backtest_2021_klang,rain_threshold,E2021_DEC|T03,T03,Dungun,east_coast,6,3,True,False,0,0.9965014577259476
+backtest_2021_klang,rain_threshold,W2021_DEC_KL|W03,W03,Kuala Lumpur,west_coast,2,0,False,False,0,0.9709193245778611
+backtest_2021_klang,rain_threshold,W2021_DEC_SEL|L01,L01,Hulu Langat (Kajang),west_coast,5,0,False,False,0,0.9825515947467167
+backtest_2021_klang,rain_threshold,W2021_DEC_SEL|L02,L02,Sepang,west_coast,5,0,False,False,0,0.9962532783814163
+backtest_2021_klang,rain_threshold,W2021_DEC_SEL|W01,W01,Klang,west_coast,5,0,False,False,0,0.9975591438227563
+backtest_2021_klang,rain_threshold,W2021_DEC_SEL|W02,W02,Petaling (Shah Alam),west_coast,5,0,False,False,0,0.9975646309479206
+backtest_2021_klang,climatology,E2021_DEC3|K05,K05,Kuala Krai,east_coast,1,1,True,True,6,0.0967741935483871
+backtest_2021_klang,climatology,E2021_DEC3|T03,T03,Dungun,east_coast,2,2,True,True,7,0.11764705882352941
+backtest_2021_klang,climatology,E2021_DEC|K06,K06,Gua Musang,east_coast,1,0,False,False,0,0.0038022813688212928
+backtest_2021_klang,climatology,E2021_DEC|T03,T03,Dungun,east_coast,6,6,True,True,7,0.11764705882352941
+backtest_2021_klang,climatology,W2021_DEC_KL|W03,W03,Kuala Lumpur,west_coast,2,0,False,False,0,0.0
+backtest_2021_klang,climatology,W2021_DEC_SEL|L01,L01,Hulu Langat (Kajang),west_coast,5,0,False,False,0,0.0
+backtest_2021_klang,climatology,W2021_DEC_SEL|L02,L02,Sepang,west_coast,5,0,False,False,0,0.0
+backtest_2021_klang,climatology,W2021_DEC_SEL|W01,W01,Klang,west_coast,5,0,False,False,0,0.0
+backtest_2021_klang,climatology,W2021_DEC_SEL|W02,W02,Petaling (Shah Alam),west_coast,5,0,False,False,0,0.0
+backtest_2021_klang,random_forest,E2021_DEC3|K05,K05,Kuala Krai,east_coast,1,0,False,False,0,0.02522571226382025
+backtest_2021_klang,random_forest,E2021_DEC3|T03,T03,Dungun,east_coast,2,0,False,True,7,0.15906693055228135
+backtest_2021_klang,random_forest,E2021_DEC|K06,K06,Gua Musang,east_coast,1,0,False,False,0,0.01169435973581314
+backtest_2021_klang,random_forest,E2021_DEC|T03,T03,Dungun,east_coast,6,4,True,False,0,0.9922011361676215
+backtest_2021_klang,random_forest,W2021_DEC_KL|W03,W03,Kuala Lumpur,west_coast,2,0,False,False,0,0.07103688462420861
+backtest_2021_klang,random_forest,W2021_DEC_SEL|L01,L01,Hulu Langat (Kajang),west_coast,5,1,True,False,0,0.13240275439819923
+backtest_2021_klang,random_forest,W2021_DEC_SEL|L02,L02,Sepang,west_coast,5,0,False,False,0,0.08552530007241863
+backtest_2021_klang,random_forest,W2021_DEC_SEL|W01,W01,Klang,west_coast,5,0,False,False,0,0.08425656925207947
+backtest_2021_klang,random_forest,W2021_DEC_SEL|W02,W02,Petaling (Shah Alam),west_coast,5,0,False,False,0,0.0778188744373446
+backtest_2021_klang,xgboost,E2021_DEC3|K05,K05,Kuala Krai,east_coast,1,0,False,False,0,0.002718050964176655
+backtest_2021_klang,xgboost,E2021_DEC3|T03,T03,Dungun,east_coast,2,0,False,False,0,0.5853289365768433
+backtest_2021_klang,xgboost,E2021_DEC|K06,K06,Gua Musang,east_coast,1,0,False,False,0,0.00035028744605369866
+backtest_2021_klang,xgboost,E2021_DEC|T03,T03,Dungun,east_coast,6,4,True,False,0,0.9847754836082458
+backtest_2021_klang,xgboost,W2021_DEC_KL|W03,W03,Kuala Lumpur,west_coast,2,0,False,False,0,0.017476504668593407
+backtest_2021_klang,xgboost,W2021_DEC_SEL|L01,L01,Hulu Langat (Kajang),west_coast,5,3,True,False,0,0.07559970021247864
+backtest_2021_klang,xgboost,W2021_DEC_SEL|L02,L02,Sepang,west_coast,5,0,False,False,0,0.0334530733525753
+backtest_2021_klang,xgboost,W2021_DEC_SEL|W01,W01,Klang,west_coast,5,2,True,False,0,0.07459919899702072
+backtest_2021_klang,xgboost,W2021_DEC_SEL|W02,W02,Petaling (Shah Alam),west_coast,5,2,True,False,0,0.058686625212430954

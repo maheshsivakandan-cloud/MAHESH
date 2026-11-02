@@ -1,0 +1,137 @@
+{
+  "features": [
+    "rain_mm",
+    "rain_lag1_mm",
+    "rain_3d_mm",
+    "rain_7d_mm",
+    "rain_14d_mm",
+    "rain_30d_mm",
+    "rain_max_7d_mm",
+    "api_k090",
+    "rain_pct_rank",
+    "rain_max_1h_mm",
+    "rain_max_3h_mm",
+    "rain_max_3h_7d_mm",
+    "catch_rain_mm",
+    "catch_rain_lag1_mm",
+    "catch_rain_3d_mm",
+    "catch_rain_7d_mm",
+    "catch_rain_14d_mm",
+    "catch_rain_30d_mm",
+    "catch_api_k090",
+    "discharge_m3s",
+    "discharge_lag1_m3s",
+    "discharge_change_1d",
+    "discharge_max_3d_m3s",
+    "discharge_ratio_to_median",
+    "temp_mean_c",
+    "rh_mean_pct",
+    "wind_max_kmh",
+    "elev_centroid_m",
+    "elev_mean_m",
+    "relief_m",
+    "slope_centroid_deg",
+    "catchment_area_km2",
+    "catchment_mean_elev_m",
+    "catchment_mean_slope_deg",
+    "catchment_pct_steep",
+    "local_mean_elev_m",
+    "local_mean_slope_deg",
+    "local_pct_flat",
+    "month",
+    "doy",
+    "ne_monsoon",
+    "is_east",
+    "past_flood_days_365d"
+  ],
+  "feature_groups": {
+    "District rainfall": [
+      "rain_mm",
+      "rain_lag1_mm",
+      "rain_3d_mm",
+      "rain_7d_mm",
+      "rain_14d_mm",
+      "rain_30d_mm",
+      "rain_max_7d_mm",
+      "api_k090",
+      "rain_pct_rank"
+    ],
+    "Rain intensity": [
+      "rain_max_1h_mm",
+      "rain_max_3h_mm",
+      "rain_max_3h_7d_mm"
+    ],
+    "Catchment rainfall": [
+      "catch_rain_mm",
+      "catch_rain_lag1_mm",
+      "catch_rain_3d_mm",
+      "catch_rain_7d_mm",
+      "catch_rain_14d_mm",
+      "catch_rain_30d_mm",
+      "catch_api_k090"
+    ],
+    "River discharge": [
+      "discharge_m3s",
+      "discharge_lag1_m3s",
+      "discharge_change_1d",
+      "discharge_max_3d_m3s",
+      "discharge_ratio_to_median"
+    ],
+    "Weather": [
+      "temp_mean_c",
+      "rh_mean_pct",
+      "wind_max_kmh"
+    ],
+    "Terrain": [
+      "elev_centroid_m",
+      "elev_mean_m",
+      "relief_m",
+      "slope_centroid_deg",
+      "catchment_area_km2",
+      "catchment_mean_elev_m",
+      "catchment_mean_slope_deg",
+      "catchment_pct_steep",
+      "local_mean_elev_m",
+      "local_mean_slope_deg",
+      "local_pct_flat"
+    ],
+    "Season & region": [
+      "month",
+      "doy",
+      "ne_monsoon",
+      "is_east"
+    ],
+    "Flood history": [
+      "past_flood_days_365d"
+    ]
+  },
+  "params": {
+    "rain_threshold": {},
+    "climatology": {},
+    "random_forest": {
+      "min_samples_leaf": 15
+    },
+    "xgboost": {
+      "max_depth": 3,
+      "scale_pos_weight": 10
+    }
+  },
+  "thresholds": {
+    "rain_threshold": {
+      "east_coast": 0.9934743474347435,
+      "west_coast": 1.0
+    },
+    "climatology": {
+      "east_coast": 0.05128205128205128,
+      "west_coast": 0.00558659217877095
+    },
+    "random_forest": {
+      "east_coast": 0.6397614555853216,
+      "west_coast": 0.11558980326605356
+    },
+    "xgboost": {
+      "east_coast": 0.7815092206001282,
+      "west_coast": 0.04441581293940544
+    }
+  }
+}

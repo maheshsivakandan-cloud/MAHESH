@@ -1,0 +1,18 @@
+unit_id,district,state,basin,region,lat,lon,river_lat,river_lon,note
+K01,Kota Bharu,Kelantan,Sg Kelantan,east_coast,6.125,102.238,6.13,102.23,lower main stem near river mouth
+K02,Pasir Mas,Kelantan,Sg Kelantan,east_coast,6.049,102.140,6.04,102.16,lower main stem
+K03,Tanah Merah,Kelantan,Sg Kelantan,east_coast,5.808,102.147,5.76,102.15,main stem near Guillemard Bridge (Kusial)
+K04,Machang,Kelantan,Sg Kelantan,east_coast,5.765,102.215,5.76,102.15,nearest main-stem reach (Guillemard Bridge)
+K05,Kuala Krai,Kelantan,Sg Kelantan,east_coast,5.531,102.201,5.53,102.20,Galas/Lebir confluence
+K06,Gua Musang,Kelantan,Sg Kelantan,east_coast,4.884,101.969,4.88,101.98,Sg Galas (upper basin)
+T01,Kuala Terengganu,Terengganu,Sg Terengganu,east_coast,5.329,103.137,5.32,103.10,lower Sg Terengganu
+T02,Hulu Terengganu,Terengganu,Sg Terengganu,east_coast,5.070,103.010,5.07,103.01,Kuala Berang (below Kenyir)
+T03,Dungun,Terengganu,Sg Dungun,east_coast,4.757,103.416,4.75,103.40,Sg Dungun
+T04,Besut,Terengganu,Sg Besut,east_coast,5.794,102.567,5.79,102.56,Kampung Raja / Sg Besut
+W01,Klang,Selangor,Sg Klang,west_coast,3.044,101.446,3.04,101.45,lower Sg Klang
+W02,Petaling (Shah Alam),Selangor,Sg Klang,west_coast,3.073,101.518,3.03,101.53,Sg Klang near Taman Sri Muda
+W03,Kuala Lumpur,WP Kuala Lumpur,Sg Klang,west_coast,3.148,101.694,3.14,101.70,upper Sg Klang (city centre)
+W04,Gombak,Selangor,Sg Klang,west_coast,3.250,101.650,3.24,101.68,Sg Gombak tributary
+L01,Hulu Langat (Kajang),Selangor,Sg Langat,west_coast,2.993,101.787,2.99,101.78,Sg Langat at Kajang
+L02,Sepang,Selangor,Sg Langat,west_coast,2.826,101.728,2.86,101.68,Sg Langat near Dengkil
+L03,Kuala Langat (Banting),Selangor,Sg Langat,west_coast,2.816,101.501,2.81,101.50,lower Sg Langat

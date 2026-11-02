@@ -22,7 +22,7 @@ TZ = "Asia/Kuala_Lumpur"
 PAST_DAYS, FORECAST_DAYS = 45, 3
 
 
-def _get(url, params, tries=2):
+def _get(url, params, tries=3):
     last = None
     for i in range(tries):
         try:
@@ -33,7 +33,7 @@ def _get(url, params, tries=2):
             last = js.get("reason", r.text[:200]) if isinstance(js, dict) else r.text[:200]
         except (requests.RequestException, ValueError) as e:
             last = str(e)
-        time.sleep(2)
+        time.sleep(3 * (i + 1))                               # shared cloud IPs hit "too many concurrent requests"
     raise RuntimeError(f"Open-Meteo did not respond: {last}")
 
 

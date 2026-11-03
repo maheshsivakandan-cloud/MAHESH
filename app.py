@@ -7,6 +7,7 @@ Reads app_data/ (written by train_models.py). The dashboard's live view calls Op
 """
 import json
 from pathlib import Path
+from urllib.parse import quote
 
 import numpy as np
 import pandas as pd
@@ -74,17 +75,57 @@ tpl.layout.update(font=dict(family="Inter, Segoe UI, sans-serif", color=INK, siz
 pio.templates["portal"] = tpl
 pio.templates.default = "portal"
 
-st.set_page_config(page_title="Flood Risk Outlook", layout="wide")
+ASSETS = Path(__file__).resolve().parent / "assets"
+BAND = 300                                                    # px of the teal header band (navigation included)
+
+
+def contour_tile(w=640, h=BAND):
+    """Faint topographic contour lines, seamless left to right (each wave's period divides the tile width)."""
+    paths = []
+    for i, y0 in enumerate(range(18, h, 22)):
+        amp, per, ph = 6 + (i * 7) % 11, (w / 2, w, w / 4)[i % 3], i * 0.9
+        pts = [(x, y0 + amp * np.sin(2 * np.pi * x / per + ph) + 3 * np.sin(2 * np.pi * x / (w / 4) + 2 * ph))
+               for x in range(0, w + 1, 16)]
+        paths.append("M" + " L".join(f"{x:.0f} {y:.1f}" for x, y in pts))
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}"><g fill="none" stroke="white" '
+           f'stroke-opacity="0.09" stroke-width="1.2">' + "".join(f'<path d="{p}"/>' for p in paths) + "</g></svg>")
+    return "data:image/svg+xml," + quote(svg)
+
+
+st.set_page_config(page_title="Flood Risk Outlook", page_icon=str(ASSETS / "icon.png"), layout="wide")
+st.logo(str(ASSETS / "logo.svg"), size="large")
 st.markdown(f"""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 html, body, [class*="st-"], .stMarkdown, button, input, textarea, select {{font-family: 'Inter', sans-serif !important;}}
-.block-container {{padding-top: 4.2rem; padding-bottom: 3rem; max-width: 1320px;}}
+.stApp {{background:
+    url("{contour_tile()}") repeat-x top left / 640px {BAND}px,
+    radial-gradient(1200px 300px at 85% 0%, rgba(126,240,221,.22), rgba(0,0,0,0) 60%) no-repeat top left / 100% {BAND}px,
+    linear-gradient(120deg, #0B3B4A 0%, #0F5E5A 55%, #12796F 100%) no-repeat top left / 100% {BAND}px,
+    #F4F7F7;}}
+[data-testid="stHeader"] {{background: transparent;}}
+[data-testid="stTopNavLink"] p, [data-testid="stTopNavLink"] span {{color: rgba(255,255,255,.82) !important;
+                                                                   font-weight: 500;}}
+[data-testid="stTopNavLink"]:hover {{background: rgba(255,255,255,.10) !important;}}
+[data-testid="stTopNavLink"][aria-current="page"], [data-testid="stTopNavLink"].active {{background: rgba(255,255,255,.16) !important;}}
+[data-testid="stTopNavLink"][aria-current="page"] p {{color: #fff !important; font-weight: 600;}}
+[data-testid="stToolbar"] button svg, [data-testid="stMainMenu"] svg {{color: #fff !important; fill: #fff;}}
+[data-testid="stHeaderLogo"] {{height: 2.2rem; width: auto; max-width: 16rem;}}
+[class*="st-key-hero"] button[role="radio"] {{background: rgba(255,255,255,.12) !important; color: #fff !important;
+                                             border-color: rgba(255,255,255,.28) !important;}}
+[class*="st-key-hero"] button[role="radio"] p {{color: #fff !important;}}
+[class*="st-key-hero"] button[aria-checked="true"] {{background: #fff !important; border-color: #fff !important;}}
+[class*="st-key-hero"] button[aria-checked="true"] p {{color: #0F5E5A !important; font-weight: 600;}}
+[data-testid="stTab"] p {{color: rgba(255,255,255,.72) !important; font-weight: 500;}}
+[data-testid="stTab"]:hover p {{color: #fff !important;}}
+[data-testid="stTab"][aria-selected="true"] p {{color: #fff !important; font-weight: 700;}}
+[data-testid="stTabs"] [role="tablist"] {{border-bottom-color: rgba(255,255,255,.2) !important;}}
+.block-container {{padding-top: 4.6rem; padding-bottom: 3rem; max-width: 1320px;}}
 [class*="st-key-card"] {{background: #fff; border: 1px solid {LINE}; border-radius: 14px; padding: 18px 20px 14px;
                         box-shadow: 0 1px 2px rgba(16,24,40,.05);}}
 h1, h2, h3 {{letter-spacing: -0.02em; color: {INK};}}
-.title {{font-size: 1.85rem; font-weight: 800; letter-spacing: -0.03em; color: {INK}; margin: 0;}}
-.subtitle {{color: {MUTED}; font-size: 0.95rem; margin-top: 2px;}}
+.title {{font-size: 2rem; font-weight: 800; letter-spacing: -0.03em; color: #fff; margin: 0;}}
+.subtitle {{color: rgba(255,255,255,.78); font-size: 0.95rem; margin-top: 2px;}}
 .section {{font-size: 1.05rem; font-weight: 700; color: {INK}; margin: 0 0 2px 0;}}
 .hint {{color: {MUTED}; font-size: 0.85rem; margin-bottom: 8px;}}
 .kpi {{background: #fff; border: 1px solid {LINE}; border-radius: 14px; padding: 14px 18px; height: 100%;
@@ -239,7 +280,7 @@ def page_dashboard():
         title("Flood Risk Outlook", "Next-day flood risk for 17 districts in Kelantan, Terengganu and the Klang Valley")
     with ctl:
         mode = st.segmented_control("View", ["Live", "Past date"], default="Live" if live_ok else "Past date",
-                                    label_visibility="collapsed") or ("Live" if live_ok else "Past date")
+                                    label_visibility="collapsed", key="hero-view") or ("Live" if live_ok else "Past date")
     if mode == "Live" and not live_ok:
         st.markdown('<div class="banner">Live weather feed is busy right now. Showing a past date instead.</div>',
                     unsafe_allow_html=True)
@@ -247,7 +288,7 @@ def page_dashboard():
 
     if mode == "Live":
         day = st.segmented_control("Day", ["Tomorrow", "Day after"], default="Tomorrow",
-                                   label_visibility="collapsed") or "Tomorrow"
+                                   label_visibility="collapsed", key="hero-day") or "Tomorrow"
         base = meta["today"] + pd.Timedelta(days=0 if day == "Tomorrow" else 1)
         cur = f[f.date == base].copy()
         hist = f.copy()
@@ -307,7 +348,8 @@ def page_dashboard():
 
 def page_events():
     title("Flood events", "Replay of two major floods. Both were kept out of training.")
-    ev = st.segmented_control("Event", list(EVENTS), default=list(EVENTS)[0], label_visibility="collapsed") \
+    ev = st.segmented_control("Event", list(EVENTS), default=list(EVENTS)[0], label_visibility="collapsed",
+                              key="hero-event") \
         or list(EVENTS)[0]
     split, a, z, focus = EVENTS[ev]
     win = PRED[(PRED.split == split) & PRED.date.between(a, z)].copy()

@@ -74,20 +74,13 @@ This supports H1 for rainfall accumulation. Terrain features add little, because
 
 | Page | What it shows |
 |---|---|
-| Overview | Key numbers, latest outlook, study findings, study area |
-| Live outlook | Risk for tomorrow and the day after from current forecasts. Falls back gracefully if Open-Meteo is unavailable |
-| Historical map | Risk level per district for any day from 2010 to 2024 |
-| Event backtests | Day-by-day replay of the Dec 2014 and Dec 2021 floods |
-| Model evaluation | RQ2 and RQ3: models vs baselines, evaluation schemes, cross-coast transfer, confusion matrices |
-| Flood drivers | RQ1: permutation importance and feature-group ablation |
-| Data and EDA | Seasonality, flood vs no-flood distributions, correlations, district profiles, time series |
-| Methodology | Proposal-to-delivery mapping, sources, validation design, limitations |
+| Dashboard | Live next-day risk (or any past date): district map, ranked district list, key numbers, 60-day rain, river flow and risk for one district |
+| Flood events | Dec 2014 and Dec 2021 replays: animated map, district-by-day risk timeline, results per district |
+| Model results | Accuracy against baselines (RQ2), fair testing and cross-coast transfer (RQ3), flood drivers and ablation (RQ1), full tables |
+| Data explorer | Rain and river series, flood calendar, monsoon seasonality, flood days vs normal days, district profiles |
+| About | What it is, risk index, data sources, limitations, disclaimer |
 
-Risk levels follow the JPS names, but they are model levels, not river levels:
-- **Normal:** probability below half the alarm threshold.
-- **Alert:** below the threshold.
-- **Warning:** above the threshold.
-- **Danger:** well above the threshold.
+**Risk index (0–100).** 50 is the alarm threshold for that coast, so the east and west coasts read on one scale. Levels follow the JPS names: Normal (under 25), Alert (25–50), Warning (50–75) and Danger (75 and above). These are model levels, not river levels.
 
 ## Proposal variables tested but not used
 

@@ -69,10 +69,16 @@ def _rain_block(s, pre):
     return pd.DataFrame(f)
 
 
-def risk_level(p, thr):
-    """JPS-style levels relative to the model's alarm threshold for that coast."""
+def risk_index(p, thr):
+    """0-100 index: 50 at the coast's alarm threshold, so both coasts read on one scale."""
     p, thr = np.asarray(p, float), np.asarray(thr, float)
-    return np.select([p < 0.5 * thr, p < thr, p < thr + (1 - thr) / 2], ["Normal", "Alert", "Warning"], "Danger")
+    return np.where(p < thr, 50 * p / thr, 50 + 50 * (p - thr) / (1 - thr)).clip(0, 100)
+
+
+def risk_level(p, thr):
+    """JPS-style level names on the risk index: Normal <25, Alert <50, Warning <75, Danger 75+."""
+    i = risk_index(p, thr)
+    return np.select([i < 25, i < 50, i < 75], ["Normal", "Alert", "Warning"], "Danger")
 
 
 def build_outlook():
@@ -133,6 +139,7 @@ def build_outlook():
     f["p"] = model.predict_proba(f[feats].astype(float).fillna(0))[:, 1]
     thr = f.region.map(cfg["thresholds"]["xgboost"])
     f["threshold"] = thr
+    f["index"] = risk_index(f.p, thr)
     f["level"] = risk_level(f.p, thr)
     f["for_date"] = f.date + pd.Timedelta(days=1)          # features on day t -> risk for day t+1
     f.attrs["fetched"] = pd.Timestamp.now(tz=TZ).strftime("%d %b %Y, %H:%M MYT")

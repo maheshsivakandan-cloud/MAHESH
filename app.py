@@ -580,7 +580,7 @@ Normal under 25, Alert 25–50, Warning 50–75, Danger 75 and above.
 **How it was tested.** Each block of years was predicted by a model that never saw it. The December 2014 and
 December 2021 floods were held out completely and replayed afterwards.
 
-**Final-year project** by Mahesh a/l Sivakandan, Bachelor of Operations Research with Data Science,
+**Final-year project**, Bachelor of Operations Research with Data Science,
 National Defence University of Malaysia (UPNM). Supervisors: Dr. Muhammad Naim bin Abdullah and
 Dr. Nurul Ain binti Toha.
 """)

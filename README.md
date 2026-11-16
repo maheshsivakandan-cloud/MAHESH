@@ -9,6 +9,7 @@ pip install -r requirements.txt
 python train_models.py           # ~11 min: trains, evaluates, writes models/, results/, app_data/
 python evaluate_extra.py         # ~30 s: confidence ranges, significance tests, calibration
 python early_warning.py          # ~1 min: early-warning comparison
+python compare_feature_sets.py   # ~10 min: model with vs without satellite rainfall
 python -m pytest tests           # data and pipeline checks
 python -m streamlit run app.py   # dashboard at http://localhost:8501
 ```
@@ -24,6 +25,7 @@ The dataset is read from `../flood_dataset_workspace/malaysia_flood_dataset_2010
 | `train_models.py` | Main pipeline: nested year-block CV, baselines, backtests, random-split and cross-coast tests, feature importance, ablation |
 | `evaluate_extra.py` | Bootstrap 95% ranges and significance tests (H2), calibration, rainfall comparison |
 | `early_warning.py` | Next-day vs 3-day model: how often each warns before the first flood day |
+| `compare_feature_sets.py` | Same model with and without satellite rainfall, with a paired bootstrap of the difference |
 | `tests/test_data.py` | 40 automated checks: completeness, ranges, no look-ahead, labels, splits, out-of-fold scoring |
 | `app.py`, `chat.py`, `live.py` | Dashboard, Gemini flood assistant, live outlook |
 | `models/` | Final XGBoost (`.json`), Random Forest (`.joblib`), early-warning XGBoost, features, settings and thresholds |
@@ -72,6 +74,7 @@ The dataset is read from `../flood_dataset_workspace/malaysia_flood_dataset_2010
 
 **RQ1: Key features.** The most important feature is **satellite soil wetness** (IMERG antecedent rainfall), followed by 30-day rain, 3-day satellite rain, wind, upstream catchment rain and peak river flow. In the ablation:
 - Adding satellite rainfall raised east-coast PR-AUC from 0.54 to 0.62.
+- In a like-for-like comparison (`compare_feature_sets.py`), satellite rainfall adds +0.08 F1 for XGBoost (95% range +0.04 to +0.12, p < 0.001) and +0.16 for Random Forest on the east coast. It also lifts the Dec 2014 backtest from 0.69 to 0.79 and doubles the floods warned before onset (21% to 38%). West-coast skill is unchanged.
 - Population density and distance to river did not help.
 
 **Reliability.** The raw probabilities are overconfident, so the maps show an isotonic-calibrated "chance of flood". On the east coast this lifts the Brier skill score above zero.

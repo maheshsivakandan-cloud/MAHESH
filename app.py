@@ -261,7 +261,7 @@ def load():
          ("cv_metrics", "backtest_metrics", "backtest_events", "generalisation_metrics", "feature_importance",
           "flood_events", "unit_static")}
     for n in ("ablation_metrics", "significance", "calibration", "early_warning", "label_review", "calibration_map",
-              "rain_comparison"):                             # optional: written by later analysis scripts
+              "rain_comparison", "feature_set_comparison", "feature_set_significance"):  # optional: later scripts
         f = APP / f"{n}.csv"
         t[n] = pd.read_csv(f) if f.exists() else pd.DataFrame()
     cfg = json.loads((APP / "model_config.json").read_text())
@@ -272,6 +272,10 @@ def load():
     pred["level"] = risk_level(pred.p, thr)
     pred["chance"] = calibrated(pred.p, pred.region, t["calibration_map"])
     return pred, t, cfg, districts
+
+
+def fmt_p(p):
+    return "< 0.001" if p < 0.001 else f"= {p:.3f}"
 
 
 def calibrated(p, region, table):
@@ -644,6 +648,22 @@ def page_results():
                 .rename(columns={"precision": "Precision", "recall": "Recall", "f1": "F1", "pr_auc": "PR-AUC",
                                  "roc_auc": "ROC-AUC", "events_detected": "Events caught", "events": "Events"}).round(3),
                 hide_index=True, width="stretch")
+        fc, fs = T["feature_set_comparison"], T["feature_set_significance"]
+        if not fc.empty:
+            st.write("")
+            with card("sat"):
+                section("With and without satellite rainfall",
+                        "Same labels, folds, settings and thresholds; only the rainfall inputs differ")
+                show = fc.assign(Model=fc.model.map(MODEL_NAMES)).rename(columns={
+                    "inputs": "Inputs", "test": "Test", "f1": "F1", "precision": "Precision", "recall": "Recall / share",
+                    "pr_auc": "PR-AUC", "events_caught": "Caught"})
+                st.dataframe(show[["Model", "Inputs", "Test", "F1", "Precision", "Recall / share", "PR-AUC", "Caught"]]
+                             .round(3), hide_index=True, width="stretch")
+                for _, r in fs[fs.region == "east_coast"].iterrows():
+                    st.markdown(f'<div class="small">{MODEL_NAMES[r.model]}, east coast: satellite rainfall adds '
+                                f'{r.f1_gain:+.2f} F1 (95% range {r.f1_gain_lo:+.2f} to {r.f1_gain_hi:+.2f}, '
+                                f'p {fmt_p(r.p_f1_not_better)}) and {r.pr_auc_gain:+.2f} PR-AUC '
+                                f'(p {fmt_p(r.p_pr_auc_not_better)}).</div>', unsafe_allow_html=True)
 
 
 def page_data_quality():

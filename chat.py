@@ -59,13 +59,21 @@ def model_candidates():
     return list(dict.fromkeys(n for n in names if n))
 
 
-def make_client():
-    """Google AI Studio keys start with 'AIza'. Keys starting with 'AQ.' are Vertex AI (Google Cloud) keys, which
-    must be sent to Vertex AI instead; GEMINI_USE_VERTEX = true forces that."""
+def routes():
+    """Which Google service to send the key to. A key can belong to the Gemini API (AI Studio, 'AIza…' or newer
+    'AQ.…' keys) or to Vertex AI (Google Cloud), so the Gemini API is tried first and Vertex AI second.
+    GEMINI_USE_VERTEX = true / false in secrets forces one of them."""
+    force = str(_setting("GEMINI_USE_VERTEX", "")).lower()
+    if force in ("1", "true", "yes"):
+        return [True]
+    if force in ("0", "false", "no"):
+        return [False]
+    return [False, True]
+
+
+def make_client(vertex):
     from google import genai
-    key = api_key()
-    vertex = str(_setting("GEMINI_USE_VERTEX", "")).lower() in ("1", "true", "yes") or key.startswith("AQ.")
-    return genai.Client(vertexai=True, api_key=key) if vertex else genai.Client(api_key=key)
+    return genai.Client(vertexai=True, api_key=api_key()) if vertex else genai.Client(api_key=api_key())
 
 
 def _not_found(e):
@@ -73,7 +81,14 @@ def _not_found(e):
     return "NOT_FOUND" in s or "404" in s or "is not found" in s or "not supported" in s
 
 
-_WORKING_MODEL = {}
+def _refused(e):
+    """The service refused the key itself (wrong service for this key, or the API is off for its project)."""
+    s = str(e)
+    return any(c in s for c in ("PERMISSION_DENIED", "403", "API_KEY_INVALID", "API key not valid",
+                                "UNAUTHENTICATED", "401", "API_KEY_SERVICE_BLOCKED"))
+
+
+_WORKING = {}               # api key -> (use_vertex, model) that answered last time
 
 
 # ------------------------------------------------------------------------------ project data as text
@@ -210,7 +225,6 @@ def make_tools(pred, events):
 def ask(question, history, context, tools):
     from google.genai import types
 
-    client = make_client()
     contents = [types.Content(role="user" if m["role"] == "user" else "model", parts=[types.Part(text=m["text"])])
                 for m in history[-HISTORY_TURNS:]]
     contents.append(types.Content(role="user", parts=[types.Part(text=question)]))
@@ -218,19 +232,27 @@ def ask(question, history, context, tools):
         system_instruction=SYSTEM + "\n\n" + context, tools=tools, temperature=0.2, max_output_tokens=800,
         automatic_function_calling=types.AutomaticFunctionCallingConfig(maximum_remote_calls=4))
     key = api_key()
-    models = [_WORKING_MODEL[key]] if key in _WORKING_MODEL else model_candidates()
-    last = None
-    for m in models:
+    plan = [_WORKING[key]] if key in _WORKING else [(v, m) for v in routes() for m in model_candidates()]
+    refused, missing = {}, None
+    for vertex, m in plan:
+        if vertex in refused:                               # this service already refused the key: skip its models
+            continue
         try:
-            resp = client.models.generate_content(model=m, contents=contents, config=config)
+            resp = make_client(vertex).models.generate_content(model=m, contents=contents, config=config)
         except Exception as e:
-            if _not_found(e):                               # model not available for this key: try the next one
-                last = e
+            if _refused(e):
+                refused[vertex] = e
+                continue
+            if _not_found(e):                               # model not available here: try the next one
+                missing = e
                 continue
             raise
-        _WORKING_MODEL[key] = m
+        _WORKING[key] = (vertex, m)
         return (resp.text or "").strip() or "Sorry, I couldn't produce an answer. Please rephrase the question."
-    raise RuntimeError(f"MODEL_NOT_FOUND: none of {', '.join(models)} is available for this key ({str(last)[:200]})")
+    if missing is None:                                     # every service refused the key
+        raise RuntimeError("PERMISSION_DENIED " + " | ".join(
+            f"{'Vertex AI' if v else 'Gemini API'}: {str(e)[:160]}" for v, e in refused.items()))
+    raise RuntimeError(f"MODEL_NOT_FOUND: no Gemini model answered for this key ({str(missing)[:200]})")
 
 
 # ------------------------------------------------------------------------------ panel
@@ -285,8 +307,8 @@ def render(pred, t, cfg, live=None, labels=None):
                             if "API key not valid" in err or "API_KEY_INVALID" in err:
                                 answer = "The Gemini API key isn't valid. Check GEMINI_API_KEY in the app's secrets."
                             elif "PERMISSION_DENIED" in err or "403" in err:
-                                answer = ("This key isn't allowed to use Gemini. If it's a Google Cloud key, enable the "
-                                          f"Vertex AI API for its project. Details: {err[:200]}")
+                                answer = ("Google refused this key. Make sure it was created for the Gemini API "
+                                          f"(aistudio.google.com) or for a project with that API enabled. Details: {err[:320]}")
                             elif any(c in err for c in ("429", "RESOURCE_EXHAUSTED", "503", "UNAVAILABLE")):
                                 answer = "The assistant is busy right now. Please try again in a minute."
                             elif "MODEL_NOT_FOUND" in err or "NOT_FOUND" in err or "404" in err:

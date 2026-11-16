@@ -99,9 +99,9 @@ model results and the live outlook, and Gemini can look up exact rows (`district
 3. For local testing, copy `.streamlit/secrets.toml.example` to `.streamlit/secrets.toml` and put the key there.
    That file is in `.gitignore`, so it never reaches GitHub.
 
-Both kinds of key work:
-- **Google AI Studio keys** start with `AIza`.
-- **Google Cloud Vertex AI keys** start with `AQ.` and are sent to Vertex AI automatically. The Vertex AI API must be enabled in that Google Cloud project.
+Any Gemini key works (`AIza…` or the newer `AQ.…` format). The app tries the **Gemini API** first and **Vertex AI**
+second. Whichever service the key's Google Cloud project has enabled will answer. `GEMINI_USE_VERTEX = true` or `false`
+in secrets forces one of them.
 
 If one model isn't available for the key, the app tries the next: `gemini-flash-latest`, then `gemini-2.5-flash`, `gemini-2.5-flash-lite` and `gemini-2.0-flash`. `GEMINI_MODEL = "..."` in secrets puts your choice first.
 

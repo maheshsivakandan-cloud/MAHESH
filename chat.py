@@ -9,6 +9,7 @@ Setup: put GEMINI_API_KEY (and optionally GEMINI_MODEL) in .streamlit/secrets.to
 App settings -> Secrets on Streamlit Community Cloud.
 """
 import os
+import re
 from pathlib import Path
 
 import pandas as pd
@@ -55,7 +56,7 @@ def _setting(name, default=None):
 
 def model_candidates():
     """The configured model first, then current Flash models; the first one the key can use is kept."""
-    names = [_setting("GEMINI_MODEL"), DEFAULT_MODEL, "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"]
+    names = [_setting("GEMINI_MODEL"), DEFAULT_MODEL, "gemini-2.5-flash"]     # then discovered from the API
     return list(dict.fromkeys(n for n in names if n))
 
 
@@ -228,6 +229,33 @@ def make_tools(pred, events):
 
 
 # ------------------------------------------------------------------------------ Gemini call
+def _suggested_model(e):
+    """Google's 'no longer available' errors name the replacement model ('...use models/gemini-x-flash...')."""
+    m = re.search(r"use (?:models/)?(gemini[\w.\-]*)", str(e))
+    return m.group(1).rstrip(".") if m else None
+
+
+def discover_models(client):
+    """Flash text models this key can call, newest stable first (previews and lite versions last)."""
+    try:
+        listed = list(client.models.list())
+    except Exception:
+        return []
+    names = set()
+    for md in listed:
+        n = (md.name or "").split("/")[-1]
+        acts = md.supported_actions or []
+        if acts and "generateContent" not in acts:
+            continue
+        if "flash" in n and not any(x in n for x in ("image", "tts", "audio", "live", "embed", "native")):
+            names.add(n)
+
+    def rank(n):
+        v = re.search(r"(\d+(?:\.\d+)?)", n)
+        return ("preview" in n or "exp" in n, "lite" in n, -(float(v.group(1)) if v else 0), n)
+    return sorted(names, key=rank)
+
+
 def ask(question, history, context, tools):
     from google.genai import types
 
@@ -238,24 +266,37 @@ def ask(question, history, context, tools):
         system_instruction=SYSTEM + "\n\n" + context, tools=tools, temperature=0.2, max_output_tokens=800,
         automatic_function_calling=types.AutomaticFunctionCallingConfig(maximum_remote_calls=4))
     key = api_key()
-    plan = [_WORKING[key]] if key in _WORKING else [(v, m) for v in routes() for m in model_candidates()]
+    order = routes()
+    if key in _WORKING:                                     # last working service first
+        order = [_WORKING[key][0]] + [v for v in order if v != _WORKING[key][0]]
     refused, missing = {}, None
-    for vertex, m in plan:
-        if vertex in refused:                               # this service already refused the key: skip its models
-            continue
-        try:
-            client = make_client(vertex)
-            resp = client.models.generate_content(model=m, contents=contents, config=config)
-        except Exception as e:
-            if _refused(e):
-                refused[vertex] = e
+    for vertex in order:
+        client = make_client(vertex)
+        queue = ([_WORKING[key][1]] if key in _WORKING and _WORKING[key][0] == vertex else []) + model_candidates()
+        tried, discovered = set(), False
+        while queue:
+            m = queue.pop(0)
+            if m in tried:
                 continue
-            if _not_found(e):                               # model not available here: try the next one
-                missing = e
+            tried.add(m)
+            try:
+                resp = client.models.generate_content(model=m, contents=contents, config=config)
+            except Exception as e:
+                if _refused(e):                             # this service refuses the key: try the other one
+                    refused[vertex] = e
+                    break
+                if not _not_found(e):
+                    raise
+                missing = e                                 # model retired or not offered: try the next one
+                hint = _suggested_model(e)
+                if hint and hint not in tried:
+                    queue.insert(0, hint)
+                if not queue and not discovered:            # ask the service which models this key can use
+                    discovered = True
+                    queue += [x for x in discover_models(client) if x not in tried]
                 continue
-            raise
-        _WORKING[key] = (vertex, m)
-        return (resp.text or "").strip() or "Sorry, I couldn't produce an answer. Please rephrase the question."
+            _WORKING[key] = (vertex, m)
+            return (resp.text or "").strip() or "Sorry, I couldn't produce an answer. Please rephrase the question."
     if missing is None:                                     # every service refused the key
         raise RuntimeError("PERMISSION_DENIED " + " | ".join(
             f"{'Vertex AI' if v else 'Gemini API'}: {str(e)[:160]}" for v, e in refused.items()))

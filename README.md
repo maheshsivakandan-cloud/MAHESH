@@ -103,7 +103,9 @@ Any Gemini key works (`AIza…` or the newer `AQ.…` format). The app tries the
 second. Whichever service the key's Google Cloud project has enabled will answer. `GEMINI_USE_VERTEX = true` or `false`
 in secrets forces one of them.
 
-If one model isn't available for the key, the app tries the next: `gemini-flash-latest`, then `gemini-2.5-flash`, `gemini-2.5-flash-lite` and `gemini-2.0-flash`. `GEMINI_MODEL = "..."` in secrets puts your choice first.
+Models: the app tries `GEMINI_MODEL` (if set), then `gemini-flash-latest`. If Google says a model is retired, it
+follows Google's suggested replacement; otherwise it asks Google which models the key can use and picks the newest
+stable Flash model. The working model is remembered.
 
 **Limits:** 30 questions per visitor session, short answers, and the last 10 messages are kept as context.
 

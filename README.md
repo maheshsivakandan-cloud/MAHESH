@@ -103,9 +103,10 @@ Any Gemini key works (`AIza…` or the newer `AQ.…` format). The app tries the
 second. Whichever service the key's Google Cloud project has enabled will answer. `GEMINI_USE_VERTEX = true` or `false`
 in secrets forces one of them.
 
-Models: the app tries `GEMINI_MODEL` (if set), then `gemini-flash-latest`. If Google says a model is retired, it
-follows Google's suggested replacement; otherwise it asks Google which models the key can use and picks the newest
-stable Flash model. The working model is remembered.
+Models: the app tries `GEMINI_MODEL` (if set), then `gemini-3.6-flash`, `gemini-3.5-flash` and `gemini-3.8-flash`.
+A model that is busy or slow (Google's "high demand" 503 / 504 errors, or more than 30 s) is skipped. A retired model
+is replaced by the one Google suggests, or by the newest Flash model the key can use. The working model is remembered.
+In November 2026 tests, `gemini-3.6-flash` answered in 2-8 s while 3.7 and 3.8 were often overloaded.
 
 **Limits:** 30 questions per visitor session, short answers, and the last 10 messages are kept as context.
 

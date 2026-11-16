@@ -15,7 +15,7 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-DEFAULT_MODEL = "gemini-flash-latest"
+DEFAULT_MODEL = "gemini-3.6-flash"          # fast and reliable in Nov 2026 tests; 3.7/3.8 were often overloaded
 MAX_QUESTIONS = 30          # per visitor session, protects the API key's quota
 HISTORY_TURNS = 10          # messages of history sent with each question
 BOT_AVATAR = str(Path(__file__).resolve().parent / "assets" / "icon.png")
@@ -56,7 +56,7 @@ def _setting(name, default=None):
 
 def model_candidates():
     """The configured model first, then current Flash models; the first one the key can use is kept."""
-    names = [_setting("GEMINI_MODEL"), DEFAULT_MODEL, "gemini-2.5-flash"]     # then discovered from the API
+    names = [_setting("GEMINI_MODEL"), DEFAULT_MODEL, "gemini-3.5-flash", "gemini-3.8-flash"]  # then discovered
     return list(dict.fromkeys(n for n in names if n))
 
 
@@ -77,15 +77,25 @@ _CLIENTS = {}               # kept alive: a genai.Client closes its connection w
 
 def make_client(vertex):
     from google import genai
+    from google.genai import types
     k = (api_key(), vertex)
     if k not in _CLIENTS:
-        _CLIENTS[k] = genai.Client(vertexai=True, api_key=k[0]) if vertex else genai.Client(api_key=k[0])
+        timeout = types.HttpOptions(timeout=30_000)              # ms: give up and try another model instead
+        _CLIENTS[k] = (genai.Client(vertexai=True, api_key=k[0], http_options=timeout) if vertex
+                       else genai.Client(api_key=k[0], http_options=timeout))
     return _CLIENTS[k]
 
 
 def _not_found(e):
     s = str(e)
     return "NOT_FOUND" in s or "404" in s or "is not found" in s or "not supported" in s
+
+
+def _overloaded(e):
+    """The model is busy or too slow right now (Google's 'high demand' 503s and 504 deadlines)."""
+    s = str(e)
+    return any(c in s for c in ("503", "UNAVAILABLE", "504", "DEADLINE_EXCEEDED", "high demand")) \
+        or "timed out" in s.lower() or "timeout" in s.lower()
 
 
 def _refused(e):
@@ -262,14 +272,19 @@ def ask(question, history, context, tools):
     contents = [types.Content(role="user" if m["role"] == "user" else "model", parts=[types.Part(text=m["text"])])
                 for m in history[-HISTORY_TURNS:]]
     contents.append(types.Content(role="user", parts=[types.Part(text=question)]))
+    # no thinking_config: forcing a low thinking level made gemini-3.8-flash hang until a 504
     config = types.GenerateContentConfig(
-        system_instruction=SYSTEM + "\n\n" + context, tools=tools, temperature=0.2, max_output_tokens=800,
+        system_instruction=SYSTEM + "\n\n" + context, tools=tools, temperature=0.2, max_output_tokens=1200,
         automatic_function_calling=types.AutomaticFunctionCallingConfig(maximum_remote_calls=4))
+
+    def generate(client, m):
+        return client.models.generate_content(model=m, contents=contents, config=config)
+
     key = api_key()
     order = routes()
     if key in _WORKING:                                     # last working service first
         order = [_WORKING[key][0]] + [v for v in order if v != _WORKING[key][0]]
-    refused, missing = {}, None
+    refused, missing, busy, busy_tries = {}, None, None, 0
     for vertex in order:
         client = make_client(vertex)
         queue = ([_WORKING[key][1]] if key in _WORKING and _WORKING[key][0] == vertex else []) + model_candidates()
@@ -280,23 +295,30 @@ def ask(question, history, context, tools):
                 continue
             tried.add(m)
             try:
-                resp = client.models.generate_content(model=m, contents=contents, config=config)
+                resp = generate(client, m)
             except Exception as e:
                 if _refused(e):                             # this service refuses the key: try the other one
                     refused[vertex] = e
                     break
-                if not _not_found(e):
+                if _overloaded(e):                          # busy or too slow: move on to another model
+                    busy, busy_tries = e, busy_tries + 1
+                    if busy_tries >= 3:                     # keep the total wait to about a minute and a half
+                        raise
+                elif _not_found(e):                         # model retired or not offered: try the next one
+                    missing = e
+                    hint = _suggested_model(e)
+                    if hint and hint not in tried:
+                        queue.insert(0, hint)
+                else:
                     raise
-                missing = e                                 # model retired or not offered: try the next one
-                hint = _suggested_model(e)
-                if hint and hint not in tried:
-                    queue.insert(0, hint)
                 if not queue and not discovered:            # ask the service which models this key can use
                     discovered = True
                     queue += [x for x in discover_models(client) if x not in tried]
                 continue
             _WORKING[key] = (vertex, m)
             return (resp.text or "").strip() or "Sorry, I couldn't produce an answer. Please rephrase the question."
+    if busy is not None:                                    # the models it found were all busy
+        raise busy
     if missing is None:                                     # every service refused the key
         raise RuntimeError("PERMISSION_DENIED " + " | ".join(
             f"{'Vertex AI' if v else 'Gemini API'}: {str(e)[:160]}" for v, e in refused.items()))
@@ -359,6 +381,8 @@ def render(pred, t, cfg, live=None, labels=None):
                                           f"(aistudio.google.com) or for a project with that API enabled. Details: {err[:320]}")
                             elif any(c in err for c in ("429", "RESOURCE_EXHAUSTED", "503", "UNAVAILABLE")):
                                 answer = "The assistant is busy right now. Please try again in a minute."
+                            elif "timed out" in err.lower() or "timeout" in err.lower() or "DEADLINE" in err:
+                                answer = "The assistant took too long to answer. Please try again."
                             elif "MODEL_NOT_FOUND" in err or "NOT_FOUND" in err or "404" in err:
                                 answer = ("No Gemini model was available for this key. Set GEMINI_MODEL in the app's "
                                           f"secrets. Details: {err[:240]}")

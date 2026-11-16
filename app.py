@@ -17,6 +17,7 @@ import plotly.io as pio
 import streamlit as st
 
 import chat
+import official
 from live import build_outlook, risk_index, risk_level
 
 APP = Path(__file__).resolve().parent / "app_data"
@@ -83,7 +84,7 @@ ASSETS = Path(__file__).resolve().parent / "assets"
 BAND = 300                                                    # px of the teal header band (navigation included)
 
 
-def contour_tile(w=640, h=BAND):
+def contour_tile(w=640, h=BAND, stroke="white", opacity=0.09):
     """Faint topographic contour lines, seamless left to right (each wave's period divides the tile width)."""
     paths = []
     for i, y0 in enumerate(range(18, h, 22)):
@@ -91,8 +92,8 @@ def contour_tile(w=640, h=BAND):
         pts = [(x, y0 + amp * np.sin(2 * np.pi * x / per + ph) + 3 * np.sin(2 * np.pi * x / (w / 4) + 2 * ph))
                for x in range(0, w + 1, 16)]
         paths.append("M" + " L".join(f"{x:.0f} {y:.1f}" for x, y in pts))
-    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}"><g fill="none" stroke="white" '
-           f'stroke-opacity="0.09" stroke-width="1.2">' + "".join(f'<path d="{p}"/>' for p in paths) + "</g></svg>")
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}"><g fill="none" stroke="{stroke}" '
+           f'stroke-opacity="{opacity}" stroke-width="1.2">' + "".join(f'<path d="{p}"/>' for p in paths) + "</g></svg>")
     return "data:image/svg+xml," + quote(svg)
 
 
@@ -106,7 +107,26 @@ html, body, [class*="st-"], .stMarkdown, button, input, textarea, select {{font-
     url("{contour_tile()}") repeat-x top left / 640px {BAND}px,
     radial-gradient(1200px 300px at 85% 0%, rgba(126,240,221,.22), rgba(0,0,0,0) 60%) no-repeat top left / 100% {BAND}px,
     linear-gradient(120deg, #0B3B4A 0%, #0F5E5A 55%, #12796F 100%) no-repeat top left / 100% {BAND}px,
+    url("{contour_tile(stroke='#0F5E5A', opacity=0.05)}") repeat 0 {BAND}px / 640px {BAND}px,
+    linear-gradient(180deg, #EEF5F4 0px, #F4F7F7 {BAND + 400}px) no-repeat 0 {BAND}px / 100% 100%,
     #F4F7F7;}}
+.kpi-grid {{display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 14px;}}
+@media (max-width: 760px) {{
+  .kpi-grid {{grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;}}
+  .kpi {{padding: 10px 12px;}} .kpi-value {{font-size: 1.3rem;}}
+  .title {{font-size: 1.55rem;}} .subtitle {{font-size: 0.88rem;}}
+  [class*="st-key-card"] {{padding: 14px 12px 10px;}}
+  .dlist td {{font-size: 0.82rem; padding: 6px 2px;}}
+  .fc-grid {{grid-template-columns: repeat(4, minmax(0, 1fr));}}
+}}
+.alert {{background: #fff; border: 1px solid #FEDF89; border-left: 4px solid {"#E8A100"}; border-radius: 12px;
+          padding: 10px 14px; margin-bottom: 8px;}}
+.alert b {{color: {INK};}} .alert .meta {{color: {MUTED}; font-size: 0.8rem;}}
+.fc-grid {{display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; margin: 4px 0 10px;}}
+.fc {{background: #F7FAFA; border: 1px solid {LINE}; border-radius: 10px; padding: 8px; text-align: center;}}
+.fc .d {{font-size: 0.75rem; color: {MUTED}; font-weight: 600;}} .fc .s {{font-size: 0.74rem; color: {INK};
+         min-height: 2.4em; margin: 4px 0;}} .fc .t {{font-size: 0.75rem; color: {MUTED};}}
+@media (max-width: 760px) {{ .fc-grid {{grid-template-columns: repeat(4, minmax(0, 1fr));}} }}
 [data-testid="stHeader"] {{background: transparent;}}
 [data-testid="stTopNavLink"] p, [data-testid="stTopNavLink"] span {{color: rgba(255,255,255,.82) !important;
                                                                    font-weight: 500;}}
@@ -176,9 +196,10 @@ def section(text, hint=None):
 
 
 def kpis(items):
-    for col, (label, value, sub) in zip(st.columns(len(items)), items):
-        col.markdown(f'<div class="kpi"><div class="kpi-label">{label}</div><div class="kpi-value">{value}</div>'
-                     f'<div class="kpi-sub">{sub}</div></div>', unsafe_allow_html=True)
+    """Number tiles in a CSS grid: four across on desktop, two on a phone."""
+    tiles = "".join(f'<div class="kpi"><div class="kpi-label">{label}</div><div class="kpi-value">{value}</div>'
+                    f'<div class="kpi-sub">{sub}</div></div>' for label, value, sub in items)
+    st.markdown(f'<div class="kpi-grid" style="--n:{len(items)}">{tiles}</div>', unsafe_allow_html=True)
 
 
 def chip(level):
@@ -289,6 +310,23 @@ def calibrated(p, region, table):
     return out
 
 
+@st.cache_data(ttl=1800, show_spinner=False)
+def met_warnings():
+    """Active MetMalaysia warnings (data.gov.my); None if the service is unreachable."""
+    try:
+        return official.warnings()
+    except Exception:
+        return None
+
+
+@st.cache_data(ttl=3 * 3600, show_spinner=False)
+def met_forecast(district):
+    try:
+        return official.forecast(district)
+    except Exception:
+        return None
+
+
 @st.cache_data(ttl=1800, show_spinner="Loading the latest forecast…")
 def live_outlook():
     """Cached for 30 minutes, failures included, so a busy weather API does not slow every visit."""
@@ -344,6 +382,20 @@ def page_dashboard():
           ("Wettest week", f"{wet.rain_7d_mm:.0f} mm", wet.district),
           ("Rivers running high", int((cur.flow >= 2).sum()), "at twice normal flow or more")])
     st.write("")
+    if mode == "Live":
+        warn = met_warnings()
+        if warn is not None and len(warn):
+            with st.expander(f"MetMalaysia: {len(warn)} active warning{'s' * (len(warn) > 1)} for Kelantan, "
+                             "Terengganu, Selangor or Kuala Lumpur", expanded=False):
+                for _, w in warn.iterrows():
+                    st.markdown(f'<div class="alert"><b>{w.title}</b><div class="meta">Issued {w.issued:%d %b %H:%M} · '
+                                f'valid until {w.valid_to:%d %b %H:%M}</div><div style="font-size:.85rem;margin-top:4px">'
+                                f'{w.text[:420]}{"…" if len(w.text) > 420 else ""}</div></div>', unsafe_allow_html=True)
+                st.caption("Official warnings from MetMalaysia via data.gov.my, shown as published.")
+        elif warn is not None:
+            st.markdown('<div class="small">MetMalaysia: no active warnings for the study states.</div>',
+                        unsafe_allow_html=True)
+        st.write("")
 
     left, right = st.columns([7, 5], gap="medium")
     with left, card("map"):
@@ -358,6 +410,14 @@ def page_dashboard():
     with card("detail"):
         names = cur.sort_values("index", ascending=False).district.tolist()
         dn = st.selectbox("District", names, index=0)
+        if mode == "Live":
+            fc = met_forecast(dn)
+            if fc is not None and len(fc):
+                tiles = "".join(f'<div class="fc" title="{r.summary} {r.when}"><div class="d">{r.date:%a %d}</div>'
+                                f'<div class="s">{r.summary}</div><div class="t">{r.tmin}–{r.tmax}°C</div></div>'
+                                for _, r in fc.head(7).iterrows())
+                st.markdown(f'<div class="section" style="font-size:.95rem">MetMalaysia forecast, {dn}</div>'
+                            f'<div class="fc-grid">{tiles}</div>', unsafe_allow_html=True)
         s = hist[(hist.district == dn) & hist.date.between(base - pd.Timedelta(days=60), base + pd.Timedelta(days=2))]
         a, b = st.columns(2, gap="medium")
         with a:
@@ -492,7 +552,7 @@ def page_results():
             r = sig[(sig.region == "east_coast") & (sig.model == "rain_threshold")].iloc[0]
             f = sig[(sig.region == "east_coast") & (sig.model == "random_forest")].iloc[0]
             st.markdown(
-                f'<div class="small">Lines show 95% ranges (bootstrap over district-years). East coast: XGBoost beats '
+                f'<div class="small">Lines show 95% confidence ranges. East coast: XGBoost beats '
                 f'Random Forest by {f.xgb_minus_model_f1:+.2f} F1 (p = {f.p_value_f1:.3f}) and the rainfall rule by '
                 f'{r.xgb_minus_model_f1:+.2f} (range {r.diff_lo:+.2f} to {r.diff_hi:+.2f}, one-sided p = {r.p_value_f1:.3f}), '
                 + ('a statistically significant gain. ' if r.p_value_f1 < 0.05 else
@@ -554,11 +614,18 @@ def page_results():
                                      "warned_before_onset": "Warned before onset", "mean_lead_days": "Avg lead (days)",
                                      "false_alarms_per_district_year": "False alarms per district-year"}).round(2),
                     hide_index=True, width="stretch")
-                st.markdown('<div class="small">About a quarter of east-coast floods get a warning roughly 2 days ahead. '
-                            'Training on "flood within 3 days" did not improve this, so the limit is the data: '
-                            'reanalysis rain misses storm peaks and news reports often start after rivers have already '
-                            'flooded. Neither model warned before onset in the Dec 2014 or Dec 2021 backtests.</div>',
-                            unsafe_allow_html=True)
+                nd = ew[(ew.model == "Next-day model") & ew.scope.str.startswith("Training") & (ew.region == "east_coast")]
+                tw = ew[(ew.model != "Next-day model") & ew.scope.str.startswith("Training") & (ew.region == "east_coast")]
+                bt = ew[~ew.scope.str.startswith("Training")]
+                if len(nd) and len(tw):
+                    n, w3 = nd.iloc[0], tw.iloc[0]
+                    st.markdown(
+                        f'<div class="small">The next-day model warns before the first reported flood day for '
+                        f'{n.share_warned:.0%} of east-coast floods, about {n.mean_lead_days:.0f} days ahead. Training '
+                        f'on "flood within 3 days" gives {w3.share_warned:.0%}, so it does not help. In the two backtests, '
+                        f'{int(bt.warned_before_onset.sum())} of {int(bt.events.sum())} district-events (both models '
+                        'combined) were warned before onset: news reports often begin after rivers have already '
+                        'flooded, which limits how early an alarm can count.</div>', unsafe_allow_html=True)
 
     with t2, card("fair"):
         gm, bt = T["generalisation_metrics"], T["backtest_metrics"]

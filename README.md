@@ -27,7 +27,7 @@ The dataset is read from `../flood_dataset_workspace/malaysia_flood_dataset_2010
 | `early_warning.py` | Next-day vs 3-day model: how often each warns before the first flood day |
 | `compare_feature_sets.py` | Same model with and without satellite rainfall, with a paired bootstrap of the difference |
 | `tests/test_data.py` | 40 automated checks: completeness, ranges, no look-ahead, labels, splits, out-of-fold scoring |
-| `app.py`, `chat.py`, `live.py` | Dashboard, Gemini flood assistant, live outlook |
+| `app.py`, `chat.py`, `live.py`, `official.py` | Dashboard, Gemini flood assistant, live outlook, MetMalaysia warnings and district forecasts (data.gov.my) |
 | `models/` | Final XGBoost (`.json`), Random Forest (`.joblib`), early-warning XGBoost, features, settings and thresholds |
 | `results/` | Metric tables for the thesis (CSV) |
 | `app_data/` | Dashboard data. `predictions.csv` has one row per district-day with each model's probability and alarm. **These CSVs load straight into Power BI** |
@@ -83,7 +83,7 @@ The dataset is read from `../flood_dataset_workspace/malaysia_flood_dataset_2010
 
 | Page | What it shows |
 |---|---|
-| Dashboard | Live next-day risk (or any past date): district map, ranked district list, key numbers, 60-day rain, river flow and risk for one district |
+| Dashboard | Live next-day risk (or any past date): district map, ranked district list, key numbers, active MetMalaysia warnings, the official 7-day forecast and 60-day rain, river flow and risk for one district |
 | Flood events | Dec 2014 and Dec 2021 replays: animated map, district-by-day risk timeline, results per district |
 | Model results | Accuracy against baselines (RQ2), fair testing and cross-coast transfer (RQ3), flood drivers and ablation (RQ1), full tables |
 | Data explorer | Rain and river series, flood calendar, monsoon seasonality, flood days vs normal days, district profiles |

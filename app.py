@@ -16,6 +16,7 @@ import plotly.graph_objects as go
 import plotly.io as pio
 import streamlit as st
 
+import chat
 from live import build_outlook, risk_index, risk_level
 
 APP = Path(__file__).resolve().parent / "app_data"
@@ -110,7 +111,15 @@ html, body, [class*="st-"], .stMarkdown, button, input, textarea, select {{font-
 [data-testid="stTopNavLink"][aria-current="page"], [data-testid="stTopNavLink"].active {{background: rgba(255,255,255,.16) !important;}}
 [data-testid="stTopNavLink"][aria-current="page"] p {{color: #fff !important; font-weight: 600;}}
 [data-testid="stToolbar"] button svg, [data-testid="stMainMenu"] svg {{color: #fff !important; fill: #fff;}}
+[data-testid="stIconMaterial"], [data-testid="stIconMaterial"] * {{font-family: 'Material Symbols Rounded' !important;}}
+[data-testid="stHeader"] [data-testid="stIconMaterial"] {{color: #fff !important;}}
 [data-testid="stHeaderLogo"] {{height: 2.2rem; width: auto; max-width: 16rem;}}
+.st-key-askbar {{position: fixed; top: 12px; right: 64px; z-index: 1000001; width: auto !important;}}
+.st-key-askbar button {{background: #fff !important; color: #0F5E5A !important; border: none !important;
+                        border-radius: 999px !important; font-weight: 600; padding: 4px 16px !important;
+                        box-shadow: 0 2px 8px rgba(0,0,0,.18);}}
+.st-key-askbar button p {{color: #0F5E5A !important; font-weight: 600;}}
+@media (max-width: 640px) {{ .st-key-askbar {{top: auto; bottom: 18px; right: 18px;}} }}
 [class*="st-key-hero"] button[role="radio"] {{background: rgba(255,255,255,.12) !important; color: #fff !important;
                                              border-color: rgba(255,255,255,.28) !important;}}
 [class*="st-key-hero"] button[role="radio"] p {{color: #fff !important;}}
@@ -294,14 +303,12 @@ def page_dashboard():
         hist = f.copy()
         stamp = f"Risk for {(base + pd.Timedelta(days=1)):%a %d %b %Y} · updated {meta['fetched']}"
     else:
-        c1, c2 = st.columns([1, 3], vertical_alignment="bottom")
+        c1, _ = st.columns([1, 3], vertical_alignment="bottom")
         day = c1.date_input("Date", value=pd.Timestamp("2021-12-17"), min_value=PRED.date.min(),
                             max_value=PRED.date.max(), label_visibility="collapsed")
         cur = PRED[PRED.date == pd.Timestamp(day)].copy()
         hist = PRED
         base = pd.Timestamp(day)
-        c2.markdown('<span class="flag">Model never trained on this date</span>', unsafe_allow_html=True,
-                    help="Every past date is scored by a model trained without that period, so the map is a fair test.")
         stamp = f"Risk for {(base + pd.Timedelta(days=1)):%a %d %b %Y}"
     cur["state"] = cur.unit_id.map(STATE)
     cur["flow"] = cur.discharge_ratio_to_median
@@ -487,10 +494,10 @@ def page_results():
             top = imp.sort_values("permutation_pr_auc_drop", ascending=False).head(12)[::-1]
             fig = px.bar(top, x="permutation_pr_auc_drop", y="Feature", color="Group", orientation="h",
                          color_discrete_map=GROUP_COLOR, height=460,
-                         labels={"permutation_pr_auc_drop": "Accuracy lost when the feature is scrambled", "Feature": "",
+                         labels={"permutation_pr_auc_drop": "Accuracy lost", "Feature": "",
                                  "Group": ""})
-            fig.update_layout(title="Season, river flow and soaked ground matter most",
-                              legend=dict(orientation="h", y=-0.18))
+            fig.update_layout(title="What drives the predictions", height=520, margin=dict(b=110),
+                              legend=dict(orientation="h", y=-0.22, yanchor="top", x=0, font=dict(size=11)))
             chart(fig)
         with b, card("abl"):
             ab = T["ablation_metrics"]
@@ -622,6 +629,8 @@ Normal under 25, Alert 25–50, Warning 50–75, Danger 75 and above.
 **How it was tested.** Each block of years was predicted by a model that never saw it. The December 2014 and
 December 2021 floods were held out completely and replayed afterwards.
 
+**Past dates.** The risk shown for any date from 2010 to 2024 comes from a model that was not trained on that
+period, so it shows what the model would have predicted without knowing the outcome.
 """)
     with b, card("limits"):
         section("Good to know")
@@ -647,6 +656,16 @@ December 2021 floods were held out completely and replayed afterwards.
             ("Live forecast", "Open-Meteo"),
         ], columns=["Data", "Source"]), hide_index=True, width="stretch")
 
+
+@st.dialog("Flood assistant", width="large")
+def chat_dialog():
+    f, _ = live_outlook()
+    chat.render(PRED, T, CFG, f, FEATURE_LABEL)
+
+
+with st.container(key="askbar"):
+    if st.button("Ask the assistant", key="ask-open"):
+        chat_dialog()
 
 nav = st.navigation([st.Page(page_dashboard, title="Dashboard", default=True, url_path="dashboard"),
                      st.Page(page_events, title="Flood events", url_path="events"),

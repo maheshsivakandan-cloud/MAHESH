@@ -82,6 +82,27 @@ This supports H1 for rainfall accumulation. Terrain features add little, because
 
 **Risk index (0–100).** 50 is the alarm threshold for that coast, so the east and west coasts read on one scale. Levels follow the JPS names: Normal (under 25), Alert (25–50), Warning (50–75) and Danger (75 and above). These are model levels, not river levels.
 
+## Flood assistant (Gemini chat)
+
+The **Ask the assistant** button (top right; bottom right on phones) opens a chat that answers questions about floods in
+the 17 districts. It uses only this project's data: every question is sent with a summary of the dataset, the
+model results and the live outlook, and Gemini can look up exact rows (`district_daily`, `risk_on_date`,
+`flood_records` in `chat.py`). It declines unrelated questions, and nothing is taken from the public web.
+
+**Turn it on**
+1. Create a free API key at Google AI Studio (aistudio.google.com).
+2. On Streamlit Community Cloud, open the app, then **Settings → Secrets**, and paste:
+   ```toml
+   GEMINI_API_KEY = "your-key"
+   ```
+   The app restarts by itself.
+3. For local testing, copy `.streamlit/secrets.toml.example` to `.streamlit/secrets.toml` and put the key there.
+   That file is in `.gitignore`, so it never reaches GitHub.
+
+Optional: `GEMINI_MODEL = "..."` picks a specific model. The default is `gemini-flash-latest`.
+
+**Limits:** 30 questions per visitor session, short answers, and the last 10 messages are kept as context.
+
 ## Proposal variables tested but not used
 
 Population density (DOSM), district area and distance to river were added to the dataset, as the proposal planned. In the ablation (`results/ablation_metrics.csv`) they did not improve cross-validated skill. With only 17 districts, a fixed per-district value acts like a district ID. The final model therefore leaves them out.

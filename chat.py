@@ -1,0 +1,263 @@
+"""
+Flood assistant: a Gemini chat that answers questions about Malaysian floods using only this project's data.
+
+Grounding, not training: each request carries a summary of the project's data (district profiles, flood events,
+model results, and the live outlook when available), and Gemini can call the lookup functions below to read
+exact rows from the same dataset the dashboard uses. Nothing is fetched from the public web.
+
+Setup: put GEMINI_API_KEY (and optionally GEMINI_MODEL) in .streamlit/secrets.toml locally, or in
+App settings -> Secrets on Streamlit Community Cloud.
+"""
+import os
+from pathlib import Path
+
+import pandas as pd
+import streamlit as st
+
+DEFAULT_MODEL = "gemini-flash-latest"
+MAX_QUESTIONS = 30          # per visitor session, protects the API key's quota
+HISTORY_TURNS = 10          # messages of history sent with each question
+BOT_AVATAR = str(Path(__file__).resolve().parent / "assets" / "icon.png")
+USER_AVATAR = ":material/person:"
+
+SYSTEM = """You are the assistant for the Flood Risk Outlook dashboard, a research project that predicts next-day
+flood risk for 17 districts in Kelantan, Terengganu and the Klang Valley (Selangor and Kuala Lumpur), Malaysia.
+
+Rules:
+- Only answer questions about floods in Malaysia, the 17 study districts, rainfall and rivers there, and this
+  dashboard, its data, model and results. Politely decline anything else in one sentence.
+- Use only the PROJECT DATA below and the lookup tools. Never invent numbers, dates, events or sources. If the data
+  does not cover something, say so plainly.
+- Use the tools for any question about a specific date, period or district-day value.
+- The dataset covers 1 Jan 2010 to 31 Dec 2024. The live outlook (if present below) covers the next two days only.
+- Risk index: 0-100, where 50 is the model's alarm point. Normal under 25, Alert 25-50, Warning 50-75, Danger 75+.
+  These are model levels, not official JPS river levels.
+- This is a research prototype, not an official warning. For safety or evacuation questions, tell the user to
+  follow JPS Public Infobanjir (publicinfobanjir.water.gov.my), MetMalaysia and NADMA.
+- Reply in the user's language (English or Bahasa Melayu). Be short and clear: a few sentences or a short list.
+"""
+
+
+def api_key():
+    try:
+        key = st.secrets.get("GEMINI_API_KEY")
+    except Exception:                                   # no secrets file at all
+        key = None
+    return key or os.environ.get("GEMINI_API_KEY")
+
+
+def model_name():
+    try:
+        return st.secrets.get("GEMINI_MODEL", DEFAULT_MODEL)
+    except Exception:
+        return os.environ.get("GEMINI_MODEL", DEFAULT_MODEL)
+
+
+# ------------------------------------------------------------------------------ project data as text
+def build_context(pred, t, cfg, live=None, labels=None):
+    lines = ["PROJECT DATA", "",
+             "Scope: 17 districts, daily, 2010-01-01 to 2024-12-31 (93,143 district-days). Target: a verified flood "
+             "report in the district on the next day. Features: rainfall (ERA5 reanalysis), upstream catchment rain, "
+             "river flow (GloFAS), temperature, humidity, wind, terrain, season and recent flood history. Labels: "
+             "731 verified flood days from 49 events, each with a cited news or official source.",
+             "Testing: each block of years (2010-17, 2018-21, 2022, 2023, 2024) was predicted by a model trained "
+             "without it; the Dec 2014 Kelantan and Dec 2021 Klang Valley floods were held out entirely.",
+             "Limits: reanalysis rain underestimates extreme storms (10-30% of gauge totals in Dec 2014 and Dec 2021); "
+             "river flow is modelled, not JPS water level; flood records are thinner before 2017; west-coast flash "
+             "floods are hard to predict from daily data.", ""]
+
+    us = t["unit_static"].set_index("unit_id")
+    yearly = pred.assign(year=pred.date.dt.year).groupby(["unit_id", "year"]).flood.sum()
+    rain = pred.groupby("unit_id").rain_mm.mean() * 365.25
+    lines.append("DISTRICTS (state, coast, verified flood days 2010-2024 with the years they occurred, average "
+                 "yearly rain, people per km2, upstream catchment km2):")
+    for u, r in us.iterrows():
+        yrs = yearly.loc[u]
+        yrs = ", ".join(f"{y}: {int(n)}" for y, n in yrs[yrs > 0].items()) or "none recorded"
+        state = pred.loc[pred.unit_id == u, "state"].iloc[0]
+        coast = "east" if r.region == "east_coast" else "west"
+        lines.append(f"- {r.district} ({state}, {coast} coast): {int(yearly.loc[u].sum())} flood days ({yrs}); "
+                     f"rain {rain[u]:.0f} mm/yr; {r.pop_density_km2:.0f} people/km2; catchment {r.catchment_area_km2:.0f} km2")
+
+    lines += ["", "FLOOD EVENTS (event id: dates; districts):"]
+    ev = t["flood_events"]
+    for eid, g in ev.groupby("event_id", sort=False):
+        lines.append(f"- {eid}: {g.start_date.min()} to {g.end_date.max()}; {', '.join(g.district.unique())}")
+
+    m = pred.assign(month=pred.date.dt.month).groupby(["region", "month"]).flood.sum()
+    for reg in ("east_coast", "west_coast"):
+        lines.append(f"Flood days by month, {reg.replace('_', ' ')}: " +
+                     ", ".join(f"{pd.Timestamp(2000, k, 1):%b} {int(v)}" for k, v in m.loc[reg].items()))
+
+    names = {"xgboost": "XGBoost", "random_forest": "Random Forest", "rain_threshold": "rainfall rule",
+             "climatology": "seasonal average"}
+    cv = t["cv_metrics"][t["cv_metrics"].fold.astype(str) == "pooled"]
+    lines += ["", "MODEL RESULTS (year-block cross-validation, flood class):"]
+    for _, r in cv[cv.region != "all"].iterrows():
+        lines.append(f"- {names[r.model]}, {r.region.replace('_', ' ')}: precision {r.precision:.2f}, recall "
+                     f"{r.recall:.2f}, F1 {r.f1:.2f}, events caught {int(r.events_detected)} of {int(r.events)}")
+    gm = t["generalisation_metrics"]
+    rs = gm[(gm.scheme == "random_split") & (gm.model == "xgboost") & (gm.region == "all")].f1.iloc[0]
+    lines.append(f"- XGBoost F1 with a random 80/20 split: {rs:.2f} vs {cv[(cv.model == 'xgboost') & (cv.region == 'all')].f1.iloc[0]:.2f} "
+                 "on unseen years (random splits overstate skill).")
+    for _, r in gm[gm.scheme.str.startswith("train_")].iterrows():
+        lines.append(f"- {r.scheme.replace('_', ' ')}: F1 {r.f1:.2f} (the model does not transfer between coasts)")
+    be, bm = t["backtest_events"], t["backtest_metrics"]
+    for split, reg, label in [("backtest_2014_kelantan", "east_coast", "Dec 2014 Kelantan flood"),
+                              ("backtest_2021_klang", "west_coast", "Dec 2021 Klang Valley flood")]:
+        e = be[(be.scheme == split) & (be.model == "xgboost") & (be.region == reg)]
+        b = bm[(bm.scheme == split) & (bm.model == "xgboost") & (bm.region == reg)].iloc[0]
+        lines.append(f"- {label}: XGBoost caught {int(e.detected.sum())} of {len(e)} flooded districts, recall "
+                     f"{b.recall:.2f}, precision {b.precision:.2f}; alarms came after the first reported flood day.")
+    imp = t["feature_importance"].head(8)
+    lines.append("- Most important inputs, in order: " + ", ".join((labels or {}).get(f, f.replace("_", " "))
+                                                                  for f in imp.feature))
+    lines.append("- Population density and distance to river were tested and left out (they did not help).")
+
+    if live is not None:
+        today = live.attrs.get("today") if hasattr(live, "attrs") else None
+        cur = live[live.date == live.date.max() - pd.Timedelta(days=2)] if today is None else live[live.date == today]
+        lines += ["", f"LIVE OUTLOOK (risk for {(cur.date.iloc[0] + pd.Timedelta(days=1)):%d %b %Y}, from weather "
+                      "forecasts):"]
+        for _, r in cur.sort_values("index", ascending=False).iterrows():
+            lines.append(f"- {r.district}: {r.level}, index {int(r['index'])}, 7-day rain {r.rain_7d_mm:.0f} mm, "
+                         f"river flow {r.discharge_ratio_to_median:.1f}x normal")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------------------ lookup tools
+def make_tools(pred, events):
+    names = sorted(pred.district.unique())
+
+    def _district(name):
+        n = name.lower().strip()
+        for d in names:
+            if n == d.lower() or n in d.lower() or d.lower().split(" (")[0] in n:
+                return d
+        return None
+
+    def district_daily(district: str, start_date: str, end_date: str) -> dict:
+        """Daily data for one study district between two dates (YYYY-MM-DD, at most 92 days, 2010-2024):
+        rain (mm), 7-day rain (mm), river flow (m3/s), river flow vs normal, whether a flood was reported that day,
+        and the model's next-day risk index and level."""
+        d = _district(district)
+        if d is None:
+            return {"error": f"Unknown district. Choose one of: {', '.join(names)}"}
+        a, z = pd.Timestamp(start_date), pd.Timestamp(end_date)
+        if (z - a).days > 92:
+            z = a + pd.Timedelta(days=92)
+        s = pred[(pred.district == d) & pred.date.between(a, z)]
+        if s.empty:
+            return {"error": "No data for that period (the dataset covers 2010-01-01 to 2024-12-31)."}
+        return {"district": d, "rows": [
+            {"date": f"{r.date:%Y-%m-%d}", "rain_mm": round(r.rain_mm, 1), "rain_7d_mm": round(r.rain_7d_mm, 1),
+             "river_flow_m3s": round(r.discharge_m3s, 1), "flow_vs_normal": round(r.discharge_ratio_to_median, 2),
+             "flood_reported": int(r.flood), "risk_index_for_next_day": int(r["index"]), "risk_level": r.level}
+            for _, r in s.iterrows()]}
+
+    def risk_on_date(date: str) -> dict:
+        """The model's risk for all 17 districts on one date (YYYY-MM-DD, 2010-2024): risk index and level for the
+        next day, rain, 7-day rain, and whether a flood was actually reported the next day."""
+        s = pred[pred.date == pd.Timestamp(date)]
+        if s.empty:
+            return {"error": "No data for that date (the dataset covers 2010-01-01 to 2024-12-31)."}
+        return {"date": date, "districts": [
+            {"district": r.district, "risk_index": int(r["index"]), "risk_level": r.level, "rain_mm": round(r.rain_mm, 1),
+             "rain_7d_mm": round(r.rain_7d_mm, 1), "flood_reported_next_day": int(r.flood_next_day == 1)}
+            for _, r in s.sort_values("index", ascending=False).iterrows()]}
+
+    def flood_records(district: str = "", year: int = 0) -> dict:
+        """Verified flood records (dates, district, source) from the project's flood list, optionally filtered by
+        district name and/or year. Use year 0 for all years."""
+        e = events
+        if district:
+            d = _district(district)
+            if d is None:
+                return {"error": f"Unknown district. Choose one of: {', '.join(names)}"}
+            e = e[e.district == d]
+        if year:
+            e = e[e.start_date.str.startswith(str(year)) | e.end_date.str.startswith(str(year))]
+        return {"records": [{"event": r.event_id, "district": r.district, "from": r.start_date, "to": r.end_date,
+                             "source": str(r.source)[:120]} for _, r in e.head(60).iterrows()]}
+
+    return [district_daily, risk_on_date, flood_records]
+
+
+# ------------------------------------------------------------------------------ Gemini call
+def ask(question, history, context, tools):
+    from google import genai
+    from google.genai import types
+
+    client = genai.Client(api_key=api_key())
+    contents = [types.Content(role="user" if m["role"] == "user" else "model", parts=[types.Part(text=m["text"])])
+                for m in history[-HISTORY_TURNS:]]
+    contents.append(types.Content(role="user", parts=[types.Part(text=question)]))
+    resp = client.models.generate_content(
+        model=model_name(), contents=contents,
+        config=types.GenerateContentConfig(
+            system_instruction=SYSTEM + "\n\n" + context, tools=tools, temperature=0.2, max_output_tokens=800,
+            automatic_function_calling=types.AutomaticFunctionCallingConfig(maximum_remote_calls=4)))
+    return (resp.text or "").strip() or "Sorry, I couldn't produce an answer. Please rephrase the question."
+
+
+# ------------------------------------------------------------------------------ panel
+SUGGESTIONS = ["Which districts flood most often?", "What happened in Kuala Krai in December 2014?",
+               "Why is the west coast harder to predict?"]
+
+
+def render(pred, t, cfg, live=None, labels=None):
+    if not api_key():
+        st.markdown("The assistant isn't switched on yet. Add a `GEMINI_API_KEY` to the app's secrets to enable it.")
+        return
+    ss = st.session_state
+    ss.setdefault("chat", [])
+    ss.setdefault("chat_count", 0)
+
+    box = st.container(height=420, border=False)
+    with st.form("ask_form", clear_on_submit=True, border=False):
+        c1, c2 = st.columns([5, 1], vertical_alignment="bottom")
+        q = c1.text_input("Question", placeholder="Ask about floods in the 17 districts…", label_visibility="collapsed")
+        sent = c2.form_submit_button("Send", width="stretch")
+    picked = None
+    if not ss.chat:
+        tips = st.empty()
+        cols = tips.columns(len(SUGGESTIONS))
+        for col, s in zip(cols, SUGGESTIONS):
+            if col.button(s, width="stretch"):
+                picked = s
+    question = picked or (q.strip() if sent and q else None)
+    if question and not ss.chat:
+        tips.empty()
+
+    with box:
+        for m in ss.chat:
+            with st.chat_message(m["role"], avatar=USER_AVATAR if m["role"] == "user" else BOT_AVATAR):
+                st.markdown(m["text"])
+        if question:
+            with st.chat_message("user", avatar=USER_AVATAR):
+                st.markdown(question)
+            with st.chat_message("assistant", avatar=BOT_AVATAR):
+                if ss.chat_count >= MAX_QUESTIONS:
+                    answer = "You've reached the question limit for this visit. Please reload the page later."
+                else:
+                    with st.spinner("Thinking…"):
+                        try:
+                            if "chat_context" not in ss:            # built once per visit
+                                ss.chat_context = build_context(pred, t, cfg, live, labels)
+                            context = ss.chat_context
+                            answer = ask(question, ss.chat, context, make_tools(pred, t["flood_events"]))
+                            ss.chat_count += 1
+                        except Exception as e:
+                            err = str(e)
+                            if "API key not valid" in err or "API_KEY_INVALID" in err or "PERMISSION_DENIED" in err:
+                                answer = "The Gemini API key isn't valid. Check GEMINI_API_KEY in the app's secrets."
+                            elif any(c in err for c in ("429", "RESOURCE_EXHAUSTED", "503", "UNAVAILABLE")):
+                                answer = "The assistant is busy right now. Please try again in a minute."
+                            elif "NOT_FOUND" in err or "404" in err:
+                                answer = "The Gemini model name isn't available. Set GEMINI_MODEL in the app's secrets."
+                            else:
+                                answer = f"Something went wrong: {err[:160]}"
+                st.markdown(answer)
+            ss.chat += [{"role": "user", "text": question}, {"role": "assistant", "text": answer}]
+    st.caption("Answers use this project's data only. Questions are sent to Google Gemini, so don't include "
+               "personal details. Not an official flood warning.")

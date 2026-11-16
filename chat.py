@@ -46,11 +46,34 @@ def api_key():
     return key or os.environ.get("GEMINI_API_KEY")
 
 
-def model_name():
+def _setting(name, default=None):
     try:
-        return st.secrets.get("GEMINI_MODEL", DEFAULT_MODEL)
+        return st.secrets.get(name, os.environ.get(name, default))
     except Exception:
-        return os.environ.get("GEMINI_MODEL", DEFAULT_MODEL)
+        return os.environ.get(name, default)
+
+
+def model_candidates():
+    """The configured model first, then current Flash models; the first one the key can use is kept."""
+    names = [_setting("GEMINI_MODEL"), DEFAULT_MODEL, "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"]
+    return list(dict.fromkeys(n for n in names if n))
+
+
+def make_client():
+    """Google AI Studio keys start with 'AIza'. Keys starting with 'AQ.' are Vertex AI (Google Cloud) keys, which
+    must be sent to Vertex AI instead; GEMINI_USE_VERTEX = true forces that."""
+    from google import genai
+    key = api_key()
+    vertex = str(_setting("GEMINI_USE_VERTEX", "")).lower() in ("1", "true", "yes") or key.startswith("AQ.")
+    return genai.Client(vertexai=True, api_key=key) if vertex else genai.Client(api_key=key)
+
+
+def _not_found(e):
+    s = str(e)
+    return "NOT_FOUND" in s or "404" in s or "is not found" in s or "not supported" in s
+
+
+_WORKING_MODEL = {}
 
 
 # ------------------------------------------------------------------------------ project data as text
@@ -185,19 +208,29 @@ def make_tools(pred, events):
 
 # ------------------------------------------------------------------------------ Gemini call
 def ask(question, history, context, tools):
-    from google import genai
     from google.genai import types
 
-    client = genai.Client(api_key=api_key())
+    client = make_client()
     contents = [types.Content(role="user" if m["role"] == "user" else "model", parts=[types.Part(text=m["text"])])
                 for m in history[-HISTORY_TURNS:]]
     contents.append(types.Content(role="user", parts=[types.Part(text=question)]))
-    resp = client.models.generate_content(
-        model=model_name(), contents=contents,
-        config=types.GenerateContentConfig(
-            system_instruction=SYSTEM + "\n\n" + context, tools=tools, temperature=0.2, max_output_tokens=800,
-            automatic_function_calling=types.AutomaticFunctionCallingConfig(maximum_remote_calls=4)))
-    return (resp.text or "").strip() or "Sorry, I couldn't produce an answer. Please rephrase the question."
+    config = types.GenerateContentConfig(
+        system_instruction=SYSTEM + "\n\n" + context, tools=tools, temperature=0.2, max_output_tokens=800,
+        automatic_function_calling=types.AutomaticFunctionCallingConfig(maximum_remote_calls=4))
+    key = api_key()
+    models = [_WORKING_MODEL[key]] if key in _WORKING_MODEL else model_candidates()
+    last = None
+    for m in models:
+        try:
+            resp = client.models.generate_content(model=m, contents=contents, config=config)
+        except Exception as e:
+            if _not_found(e):                               # model not available for this key: try the next one
+                last = e
+                continue
+            raise
+        _WORKING_MODEL[key] = m
+        return (resp.text or "").strip() or "Sorry, I couldn't produce an answer. Please rephrase the question."
+    raise RuntimeError(f"MODEL_NOT_FOUND: none of {', '.join(models)} is available for this key ({str(last)[:200]})")
 
 
 # ------------------------------------------------------------------------------ panel
@@ -249,12 +282,16 @@ def render(pred, t, cfg, live=None, labels=None):
                             ss.chat_count += 1
                         except Exception as e:
                             err = str(e)
-                            if "API key not valid" in err or "API_KEY_INVALID" in err or "PERMISSION_DENIED" in err:
+                            if "API key not valid" in err or "API_KEY_INVALID" in err:
                                 answer = "The Gemini API key isn't valid. Check GEMINI_API_KEY in the app's secrets."
+                            elif "PERMISSION_DENIED" in err or "403" in err:
+                                answer = ("This key isn't allowed to use Gemini. If it's a Google Cloud key, enable the "
+                                          f"Vertex AI API for its project. Details: {err[:200]}")
                             elif any(c in err for c in ("429", "RESOURCE_EXHAUSTED", "503", "UNAVAILABLE")):
                                 answer = "The assistant is busy right now. Please try again in a minute."
-                            elif "NOT_FOUND" in err or "404" in err:
-                                answer = "The Gemini model name isn't available. Set GEMINI_MODEL in the app's secrets."
+                            elif "MODEL_NOT_FOUND" in err or "NOT_FOUND" in err or "404" in err:
+                                answer = ("No Gemini model was available for this key. Set GEMINI_MODEL in the app's "
+                                          f"secrets. Details: {err[:240]}")
                             else:
                                 answer = f"Something went wrong: {err[:160]}"
                 st.markdown(answer)

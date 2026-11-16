@@ -99,7 +99,11 @@ model results and the live outlook, and Gemini can look up exact rows (`district
 3. For local testing, copy `.streamlit/secrets.toml.example` to `.streamlit/secrets.toml` and put the key there.
    That file is in `.gitignore`, so it never reaches GitHub.
 
-Optional: `GEMINI_MODEL = "..."` picks a specific model. The default is `gemini-flash-latest`.
+Both kinds of key work:
+- **Google AI Studio keys** start with `AIza`.
+- **Google Cloud Vertex AI keys** start with `AQ.` and are sent to Vertex AI automatically. The Vertex AI API must be enabled in that Google Cloud project.
+
+If one model isn't available for the key, the app tries the next: `gemini-flash-latest`, then `gemini-2.5-flash`, `gemini-2.5-flash-lite` and `gemini-2.0-flash`. `GEMINI_MODEL = "..."` in secrets puts your choice first.
 
 **Limits:** 30 questions per visitor session, short answers, and the last 10 messages are kept as context.
 

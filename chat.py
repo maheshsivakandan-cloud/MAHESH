@@ -30,6 +30,8 @@ Rules:
 - Use only the PROJECT DATA below and the lookup tools. Never invent numbers, dates, events or sources. If the data
   does not cover something, say so plainly.
 - Use the tools for any question about a specific date, period or district-day value.
+- When you quote rainfall amounts for a major flood, add one short note that the dataset's rainfall (reanalysis and
+  satellite averages over the district) is lower than what rain gauges recorded at the storm centre.
 - The dataset covers 1 Jan 2010 to 31 Dec 2024. The live outlook (if present below) covers the next two days only.
 - Risk index: 0-100, where 50 is the model's alarm point. Normal under 25, Alert 25-50, Warning 50-75, Danger 75+.
   These are model levels, not official JPS river levels.

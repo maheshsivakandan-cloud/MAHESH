@@ -71,9 +71,15 @@ def routes():
     return [False, True]
 
 
+_CLIENTS = {}               # kept alive: a genai.Client closes its connection when it is garbage-collected
+
+
 def make_client(vertex):
     from google import genai
-    return genai.Client(vertexai=True, api_key=api_key()) if vertex else genai.Client(api_key=api_key())
+    k = (api_key(), vertex)
+    if k not in _CLIENTS:
+        _CLIENTS[k] = genai.Client(vertexai=True, api_key=k[0]) if vertex else genai.Client(api_key=k[0])
+    return _CLIENTS[k]
 
 
 def _not_found(e):
@@ -238,7 +244,8 @@ def ask(question, history, context, tools):
         if vertex in refused:                               # this service already refused the key: skip its models
             continue
         try:
-            resp = make_client(vertex).models.generate_content(model=m, contents=contents, config=config)
+            client = make_client(vertex)
+            resp = client.models.generate_content(model=m, contents=contents, config=config)
         except Exception as e:
             if _refused(e):
                 refused[vertex] = e

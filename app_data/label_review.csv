@@ -1,0 +1,16 @@
+candidate_or_gap,units,dates,outcome,detail,source
+C20120601_RAIN,"W03,L01",2012-06-01,not confirmed,No dated report found for 1 Jun 2012. Found a separate flash flood on 2 May 2012 (Kajang) and added it.,https://www.thestar.com.my/news/nation/2012/05/02/flash-floods-hit-ampang-cheras-kajang
+C20140403_RAIN,W03,2014-04-03,not confirmed,No dated KL flood report found for 3 Apr 2014 (closest: 12 May 2014). Kept excluded.,
+C20161022_RAIN,W01,2016-10-22,date corrected,"No flood on 22 Oct, but Klang (Jalan Kapar) flooded 17-20 Oct 2016 from high tides; added 17-20 Oct.",https://www.thestar.com.my/news/nation/2016/10/20/residents-in-jalan-kapar-inundated-by-floods-again-after-bunds-collapse
+C20230206_RAIN,"W01,W03,L01",2023-02-06,not confirmed,"No dated report found (closest: storm damage in KL on 13 Feb 2023, no flooding). Kept excluded.",
+C20230814_RAIN,L03,2023-08-14,not confirmed,No Kuala Langat report for Aug 2023 (a Shah Alam flash flood on 16 Aug 2023 is outside the study districts list for that day). Kept excluded.,
+C20230906_RAIN,"W01,L03",2023-09-06,not confirmed,No report found for 6 Sep 2023. Kept excluded.,
+C20240416_RAIN,"W01,W03,L01",2024-04-16,partly confirmed,"Klang and Shah Alam confirmed (16-17 Apr 2024); KL and Kajang not named. Added W01, W02.",https://www.thevibes.com/articles/news/101645/continuous-rain-brings-flash-floods-relief-centres-open-in-selangor-negri
+C20240427_RAIN,"W01,L01",2024-04-27,not confirmed,No report for 27 Apr 2024 (30 Apr 2024 floods were already labelled). Kept excluded.,
+C20240522_RAIN,"W01,L03",2024-05-22,not confirmed,No dated report for 22 May 2024. Kept excluded.,
+Gap: Dec 2021 Kuala Langat,L03,2021-12-18,confirmed,Teluk Panglima Garang and Jenjarom worst affected; added 18-19 Dec 2021.,https://www.thestar.com.my/news/nation/2021/12/19/flood-teluk-panglima-garang-jenjarom-worst-affected-in-kuala-langat
+Gap: Dec 2021 Gombak,W04,2021-12-18,confirmed (district),DOSM 2021 flood bulletin lists 13 flooded areas in Gombak; dates from state reports. Added 18-19 Dec 2021 at lower confidence.,https://v1.dosm.gov.my/v1/uploads/files/6_Newsletter/Newsletter%202021/Newsletter%20Bencana%20Banjir%20%5BGombak%5D_compressed.pdf
+Gap: west coast before 2017,"W01,L01",2012-2017,partly filled,"Added Kajang 2 May 2012, Klang 17-20 Oct 2016 and Klang 7 Nov 2017. Earlier years remain thin (news archives sparse).",
+New: west-coast flash floods 2021-2024,"W01,W02,W03,L03",2021-2024,confirmed,"Added Klang 20 Oct 2021, KL 25 Apr 2022, Petaling and Kuala Langat 8 Nov 2023, Petaling 17 Dec 2023, Klang 27 Dec 2023, Klang 30 Mar 2024, Klang 29 Sep 2024, KL 12 Nov 2024.",see flood_events.csv source_url
+East-coast state-level candidates (16),"K01-K06,T01-T04",2011-2024,not changed,"District-level labels for these events already exist; the remaining candidate days are edges of those windows. Reports found give state totals or lack a clear year, so the days stay excluded rather than guessed.",
+Discharge-only candidates (3),east coast,"2010, 2011, 2021",not changed,High river flow with no report found; kept excluded.,

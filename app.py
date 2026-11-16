@@ -49,16 +49,19 @@ FEATURE_LABEL = {
     "discharge_m3s": "River flow", "discharge_lag1_m3s": "River flow yesterday",
     "discharge_change_1d": "River flow change", "discharge_max_3d_m3s": "Peak river flow (3 days)",
     "discharge_ratio_to_median": "River flow vs normal", "temp_mean_c": "Temperature", "rh_mean_pct": "Humidity",
-    "wind_max_kmh": "Wind", "past_flood_days_365d": "Floods in past year", "elev_centroid_m": "Town elevation",
+    "wind_max_kmh": "Wind", "past_flood_days_365d": "Floods in past year",
+    "rain_imerg_mm": "Satellite rain (IMERG)", "imerg_3d_mm": "Satellite 3-day rain", "imerg_7d_mm": "Satellite 7-day rain",
+    "imerg_max_7d_mm": "Satellite wettest day this week", "imerg_api_k090": "Satellite soil wetness",
+    "rain_chirps_mm": "Satellite rain (CHIRPS)", "elev_centroid_m": "Town elevation",
     "elev_mean_m": "Area elevation", "relief_m": "Relief", "slope_centroid_deg": "Local slope",
     "catchment_area_km2": "Catchment size", "catchment_mean_elev_m": "Catchment elevation",
     "catchment_mean_slope_deg": "Catchment slope", "catchment_pct_steep": "Steep catchment share",
     "local_mean_elev_m": "Floodplain elevation", "local_mean_slope_deg": "Floodplain slope",
     "local_pct_flat": "Flat floodplain share"}
-GROUP_LABEL = {"District rainfall": "Local rain", "Rain intensity": "Rain bursts", "Catchment rainfall": "Upstream rain",
+GROUP_LABEL = {"Satellite rainfall": "Satellite rain", "District rainfall": "Local rain", "Rain intensity": "Rain bursts", "Catchment rainfall": "Upstream rain",
                "River discharge": "River flow", "Weather": "Weather", "Terrain": "Terrain",
                "Season & region": "Season", "Flood history": "Flood history"}
-GROUP_COLOR = {"Local rain": "#0F766E", "Upstream rain": "#14B8A6", "Rain bursts": "#99F6E4", "River flow": "#C2410C",
+GROUP_COLOR = {"Satellite rain": "#6D4C7D", "Local rain": "#0F766E", "Upstream rain": "#14B8A6", "Rain bursts": "#99F6E4", "River flow": "#C2410C",
                "Season": "#F5B700", "Weather": "#98A2B3", "Terrain": "#7C6F64", "Flood history": "#E5484D"}
 PC = {"displayModeBar": False}
 
@@ -210,10 +213,13 @@ def district_list(df):
 
 
 def risk_map(df, height=560, zoom=6.35):
-    df = df.assign(level=pd.Categorical(df.level, LEVELS), risk=np.floor(df["index"]).astype(int))
+    chance = calibrated(df.p, df.region, T["calibration_map"]) if "p" in df else pd.Series(np.nan, index=df.index)
+    df = df.assign(level=pd.Categorical(df.level, LEVELS), risk=np.floor(df["index"]).astype(int),
+                   chance=(chance * 100).round(0).map(lambda v: "-" if pd.isna(v) else f"{v:.0f}%"))
     fig = px.choropleth_map(df, geojson=DISTRICTS, locations="unit_id", featureidkey="properties.unit_id",
                             color="level", color_discrete_map=LEVEL_COLOR, category_orders={"level": LEVELS},
-                            hover_name="district", hover_data={"unit_id": False, "level": True, "risk": True},
+                            hover_name="district", labels={"chance": "chance of flood"},
+                            hover_data={"unit_id": False, "level": True, "risk": True, "chance": True},
                             map_style="carto-positron", zoom=zoom, center={"lat": 4.45, "lon": 102.2},
                             opacity=0.78, height=height)
     fig.update_traces(marker_line_color="white", marker_line_width=1.2)
@@ -254,15 +260,29 @@ def load():
     t = {n: pd.read_csv(APP / f"{n}.csv") for n in
          ("cv_metrics", "backtest_metrics", "backtest_events", "generalisation_metrics", "feature_importance",
           "flood_events", "unit_static")}
-    ab = APP / "ablation_metrics.csv"
-    t["ablation_metrics"] = pd.read_csv(ab) if ab.exists() else pd.DataFrame()
+    for n in ("ablation_metrics", "significance", "calibration", "early_warning", "label_review", "calibration_map",
+              "rain_comparison"):                             # optional: written by later analysis scripts
+        f = APP / f"{n}.csv"
+        t[n] = pd.read_csv(f) if f.exists() else pd.DataFrame()
     cfg = json.loads((APP / "model_config.json").read_text())
     districts = simplify(json.loads((APP / "districts.geojson").read_text()))
     thr = pred.region.map(cfg["thresholds"]["xgboost"])
     pred["p"] = pred.p_xgboost
     pred["index"] = risk_index(pred.p, thr)
     pred["level"] = risk_level(pred.p, thr)
+    pred["chance"] = calibrated(pred.p, pred.region, t["calibration_map"])
     return pred, t, cfg, districts
+
+
+def calibrated(p, region, table):
+    """Calibrated chance of a flood next day (isotonic map fitted on out-of-fold predictions, per coast)."""
+    if table is None or table.empty:
+        return pd.Series(np.nan, index=p.index)
+    out = pd.Series(np.nan, index=p.index)
+    for reg, g in table.groupby("region"):
+        m = region.values == reg
+        out[m] = np.interp(p[m], g.p_raw, g.p_calibrated)
+    return out
 
 
 @st.cache_data(ttl=1800, show_spinner="Loading the latest forecast…")
@@ -432,7 +452,9 @@ def page_events():
 
 def page_results():
     title("Model results", "How well the model predicts floods, and what drives its predictions")
-    t1, t2, t3, t4 = st.tabs(["Accuracy", "Fair testing", "Flood drivers", "Full tables"])
+    t1, t2, t5, t6, t3, t4 = st.tabs(["Accuracy", "Fair testing", "Reliability", "Early warning", "Flood drivers",
+                                      "Full tables"])
+    sig = T["significance"]
     pooled = T["cv_metrics"][T["cv_metrics"].fold.astype(str) == "pooled"].copy()
     pooled["Model"] = pooled.model.map(MODEL_NAMES)
     x = CV.loc[("east_coast", "xgboost")]
@@ -443,18 +465,96 @@ def page_results():
               ("Flood events caught", f"{int(x.events_detected)} of {int(x.events)}", "east coast, any day of event")])
         st.write("")
         a, b = st.columns(2, gap="medium")
-        for col, reg, ttl in [(a, "east_coast", "East coast: machine learning wins"),
+        p_rule = (sig[(sig.region == "east_coast") & (sig.model == "rain_threshold")].p_value_f1.iloc[0]
+                  if not sig.empty else 0)
+        east_title = ("East coast: machine learning wins" if p_rule < 0.05 else
+                      "East coast: XGBoost leads, the rainfall rule is close")
+        for col, reg, ttl in [(a, "east_coast", east_title),
                               (b, "west_coast", "West coast: no method works well yet")]:
             with col, card(f"acc-{reg}"):
                 s = pooled[pooled.region == reg].sort_values("f1")
+                ci = sig[sig.region == reg].set_index("model") if not sig.empty else None
+                err = dict(type="data", symmetric=False, color=FAINT, thickness=1.2, width=4,
+                           array=[ci.loc[m, "f1_hi"] - f for m, f in zip(s.model, s.f1)],
+                           arrayminus=[f - ci.loc[m, "f1_lo"] for m, f in zip(s.model, s.f1)]) if ci is not None else None
                 fig = go.Figure(go.Bar(x=s.f1, y=s.Model, orientation="h", text=s.f1.map(lambda v: f"{v:.2f}"),
-                                       textposition="outside", cliponaxis=False,
-                                       marker_color=[ACCENT if m == "XGBoost" else "#D0D5DD" for m in s.Model]))
-                fig.update_layout(title=ttl, height=280, xaxis=dict(range=[0, 0.7], title="F1 score (flood days)"),
+                                       textposition="inside", insidetextanchor="end", error_x=err,
+                                       textfont=dict(color="white"),
+                                       marker_color=[ACCENT if m == "XGBoost" else "#98A2B3" for m in s.Model]))
+                fig.update_layout(title=ttl, height=280, xaxis=dict(range=[0, 0.75], title="F1 score (flood days)"),
                                   yaxis=dict(showgrid=False))
                 chart(fig)
-        st.markdown('<div class="small">F1 combines how many floods are caught and how many alarms are right '
-                    '(1 = perfect). Scored on years the model did not train on.</div>', unsafe_allow_html=True)
+        if not sig.empty:
+            r = sig[(sig.region == "east_coast") & (sig.model == "rain_threshold")].iloc[0]
+            f = sig[(sig.region == "east_coast") & (sig.model == "random_forest")].iloc[0]
+            st.markdown(
+                f'<div class="small">Lines show 95% ranges (bootstrap over district-years). East coast: XGBoost beats '
+                f'Random Forest by {f.xgb_minus_model_f1:+.2f} F1 (p = {f.p_value_f1:.3f}) and the rainfall rule by '
+                f'{r.xgb_minus_model_f1:+.2f} (range {r.diff_lo:+.2f} to {r.diff_hi:+.2f}, one-sided p = {r.p_value_f1:.3f}), '
+                + ('a statistically significant gain. ' if r.p_value_f1 < 0.05 else
+                   'which is not statistically significant: the rainfall rule is a strong baseline here. ')
+                + 'F1 combines floods caught and alarms that were right (1 = perfect), scored on years the model did '
+                'not train on.</div>', unsafe_allow_html=True)
+
+    with t5:
+        cal = T["calibration"]
+        if cal.empty:
+            st.caption("Run evaluate_extra.py to add this page.")
+        else:
+            a, b = st.columns([3, 2], gap="medium")
+            with a, card("cal"):
+                c = cal[(cal.region == "east_coast") & cal.model.isin(["xgboost", "xgboost_cal"])]
+                fig = go.Figure(go.Scatter(x=[0, 1], y=[0, 1], mode="lines", line=dict(color=FAINT, dash="dot"),
+                                           name="Perfectly reliable"))
+                for m, nm, colr in [("xgboost", "Raw model", "#98A2B3"), ("xgboost_cal", "Calibrated", ACCENT)]:
+                    s = c[c.model == m]
+                    fig.add_scatter(x=s.mean_predicted, y=s.observed_rate, mode="lines+markers", name=nm,
+                                    line=dict(color=colr, width=2.5), marker=dict(size=7 + 0 * s.days),
+                                    customdata=s.days, hovertemplate="said %{x:.0%}, happened %{y:.0%} (%{customdata} days)")
+                fig.update_layout(title="Does a 70% chance mean 70%?", height=400,
+                                  xaxis=dict(title="Predicted chance of flood", tickformat=".0%", range=[0, 1]),
+                                  yaxis=dict(title="How often a flood happened", tickformat=".0%", range=[0, 1]),
+                                  legend=dict(orientation="h", y=1.1, x=1, xanchor="right"))
+                chart(fig)
+            with b, card("brier"):
+                section("Calibration in numbers", "Brier skill: above 0 beats always guessing the average rate")
+                bs = cal.drop_duplicates(["region", "model"])
+                bs = bs[bs.model.isin(["xgboost", "xgboost_cal"])].assign(
+                    Region=lambda x: x.region.map(REGION_NAMES),
+                    Version=lambda x: x.model.map({"xgboost": "Raw", "xgboost_cal": "Calibrated"}))
+                st.dataframe(bs[["Region", "Version", "brier_skill"]].rename(columns={"brier_skill": "Brier skill"})
+                             .round(3), hide_index=True, width="stretch")
+                st.markdown('<div class="small">The raw model is overconfident because rare floods were up-weighted '
+                            'in training. The "chance of flood" on the maps uses the calibrated version. Alarms and the '
+                            'risk index are unaffected.</div>', unsafe_allow_html=True)
+
+    with t6:
+        ew = T["early_warning"]
+        if ew.empty:
+            st.caption("Run early_warning.py to add this page.")
+        else:
+            with card("ew"):
+                section("Can the model warn before a flood starts?",
+                        "Share of flood events with an alarm in the 3 days before the first reported flood day")
+                e = ew[ew.scope.str.startswith("Training")].assign(Region=lambda x: x.region.map(REGION_NAMES))
+                fig = px.bar(e, x="Region", y="share_warned", color="model", barmode="group", height=340,
+                             text=e.share_warned.map(lambda v: f"{v:.0%}"),
+                             color_discrete_sequence=[ACCENT, "#14B8A6"],
+                             labels={"share_warned": "Events warned before onset", "Region": "", "model": ""})
+                fig.update_layout(yaxis=dict(tickformat=".0%", range=[0, 0.6]), legend=dict(orientation="h", y=1.12))
+                chart(fig)
+                st.dataframe(ew.assign(Region=ew.region.map(REGION_NAMES))[
+                    ["model", "scope", "Region", "events", "warned_before_onset", "mean_lead_days",
+                     "false_alarms_per_district_year"]]
+                    .rename(columns={"model": "Model", "scope": "Period", "events": "Events",
+                                     "warned_before_onset": "Warned before onset", "mean_lead_days": "Avg lead (days)",
+                                     "false_alarms_per_district_year": "False alarms per district-year"}).round(2),
+                    hide_index=True, width="stretch")
+                st.markdown('<div class="small">About a quarter of east-coast floods get a warning roughly 2 days ahead. '
+                            'Training on "flood within 3 days" did not improve this, so the limit is the data: '
+                            'reanalysis rain misses storm peaks and news reports often start after rivers have already '
+                            'flooded. Neither model warned before onset in the Dec 2014 or Dec 2021 backtests.</div>',
+                            unsafe_allow_html=True)
 
     with t2, card("fair"):
         gm, bt = T["generalisation_metrics"], T["backtest_metrics"]
@@ -546,10 +646,61 @@ def page_results():
                 hide_index=True, width="stretch")
 
 
+def page_data_quality():
+    ev = T["flood_events"]
+    added = ev.notes.fillna("").str.contains("Nov 2026 label review")
+    kpis([("Verified flood days", f"{int(PRED.flood.sum()):,}", "each traceable to a cited report"),
+          ("Flood events", ev.event_id.nunique(), f"{int(added.sum())} district-events added in the label review"),
+          ("West-coast flood days", int(PRED[(PRED.region == 'west_coast')].flood.sum()), "the scarcest part of the data"),
+          ("Rainfall sources", 1 + 2 * int(not T["rain_comparison"].empty),
+           "ERA5, NASA IMERG and CHIRPS compared" if not T["rain_comparison"].empty else "ERA5 reanalysis")])
+    st.write("")
+    rc = T["rain_comparison"]
+    if not rc.empty:
+        with card("raincmp"):
+            section("How much rain did each source see in the big storms?",
+                    "District-average totals, compared with rain-gauge reports for the same storm")
+            fig = px.bar(rc, x="storm", y="mm", color="source", barmode="group", text_auto=".0f", height=380,
+                         color_discrete_map={"ERA5 (model inputs)": "#98A2B3", "CHIRPS (satellite + gauges)": "#14B8A6",
+                                             "IMERG (satellite)": ACCENT, "Rain gauge (reported)": ACCENT_2},
+                         labels={"mm": "Rain (mm)", "storm": "", "source": ""})
+            fig.update_layout(legend=dict(orientation="h", y=1.12))
+            chart(fig)
+            st.markdown('<div class="small">Gauge values are single stations at the storm centre; district averages are '
+                        'naturally lower, but ERA5 misses far more of the storm than the satellite products.</div>',
+                        unsafe_allow_html=True)
+        st.write("")
+    with card("checks"):
+        a, b = st.columns([2, 3], gap="medium")
+        with a:
+            section("What is checked automatically")
+            st.markdown("""
+- Every district has every day, 2010–2024; no duplicates
+- Rain, temperature, humidity, river flow and terrain within physical ranges
+- Rolling rain totals, lags and flood history built only from past days
+- Every flood day traces back to a dated, cited report
+- Unverified days never used as "no flood" in training
+- Backtest windows held out; folds are year blocks
+- Every training-year prediction is out-of-fold
+""")
+        with b:
+            section("Flood label review (Nov 2026)", "Suspected flood periods checked against news and official reports")
+            lr = T["label_review"]
+            if lr.empty:
+                st.caption("No review log found.")
+            else:
+                st.dataframe(lr[["candidate_or_gap", "dates", "outcome", "detail"]].rename(columns={
+                    "candidate_or_gap": "Period checked", "dates": "Dates", "outcome": "Outcome", "detail": "Detail"}),
+                    hide_index=True, width="stretch", height=360)
+
+
 def page_data():
     title("Data explorer", "93,143 district-days, 2010–2024")
-    t1, t2, t3, t4 = st.tabs(["Rain and rivers", "When floods happen", "Flood days vs normal days", "Districts"])
+    t1, t2, t3, t4, t5 = st.tabs(["Rain and rivers", "When floods happen", "Flood days vs normal days", "Districts",
+                                  "Data quality"])
     d = PRED.assign(Region=PRED.region.map(REGION_NAMES))
+    with t5:
+        page_data_quality()
     with t1, card("ts"):
         c1, c2 = st.columns([1, 2])
         names = sorted(d.district.unique())
@@ -627,7 +778,8 @@ A machine-learning model that estimates, each day, the chance that a district fl
 Normal under 25, Alert 25–50, Warning 50–75, Danger 75 and above.
 
 **How it was tested.** Each block of years was predicted by a model that never saw it. The December 2014 and
-December 2021 floods were held out completely and replayed afterwards.
+December 2021 floods were held out completely and replayed afterwards. Differences between models are tested
+with bootstrap confidence ranges, and the data pipeline is checked by automated tests.
 
 **Past dates.** The risk shown for any date from 2010 to 2024 comes from a model that was not trained on that
 period, so it shows what the model would have predicted without knowing the outcome.
@@ -635,7 +787,8 @@ period, so it shows what the model would have predicted without knowing the outc
     with b, card("limits"):
         section("Good to know")
         st.markdown("""
-- Rainfall comes from satellite-era reanalysis, which underestimates the most extreme storms.
+- Rainfall comes from reanalysis (ERA5) and satellites (NASA IMERG, CHIRPS). All underestimate the most extreme
+  storms compared with rain gauges, ERA5 the most.
 - River flow is modelled, not read from JPS gauges.
 - Flood records come from news and official reports, which are thinner before 2017.
 - West-coast flash floods are hard to predict from daily data.
@@ -648,7 +801,7 @@ period, so it shows what the model would have predicted without knowing the outc
     with card("sources"):
         section("Data sources")
         st.dataframe(pd.DataFrame([
-            ("Rain, wind", "ERA5 reanalysis, ECMWF"), ("Temperature, humidity", "ERA5-Land, ECMWF"),
+            ("Rain, wind", "ERA5 reanalysis, ECMWF"), ("Satellite rain", "NASA GPM IMERG and CHIRPS, via SERVIR ClimateSERV"), ("Temperature, humidity", "ERA5-Land, ECMWF"),
             ("River flow", "GloFAS, Copernicus"), ("Terrain", "Copernicus DEM, 90 m"),
             ("River catchments", "HydroBASINS"), ("District boundaries", "geoBoundaries"),
             ("Population", "DOSM (OpenDOSM)"), ("River alert levels", "JPS Public Infobanjir"),

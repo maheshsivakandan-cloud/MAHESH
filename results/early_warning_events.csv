@@ -1,0 +1,359 @@
+event_uid,unit_id,district,region,onset,split,warned,lead_days,model
+E2011_JAN|K01,K01,Kota Bharu,east_coast,2011-01-09,train_pool,True,2,Next-day model
+E2011_JAN|K02,K02,Pasir Mas,east_coast,2011-01-09,train_pool,True,2,Next-day model
+E2011_JAN|K03,K03,Tanah Merah,east_coast,2011-01-09,train_pool,True,2,Next-day model
+E2011_JAN|T03,T03,Dungun,east_coast,2011-01-09,train_pool,True,2,Next-day model
+E2011_JAN|T04,T04,Besut,east_coast,2011-01-09,train_pool,True,2,Next-day model
+E2011_NOV|K02,K02,Pasir Mas,east_coast,2011-11-24,train_pool,True,1,Next-day model
+E2011_NOV|T02,T02,Hulu Terengganu,east_coast,2011-11-24,train_pool,True,1,Next-day model
+E2011_NOV|T04,T04,Besut,east_coast,2011-11-24,train_pool,True,1,Next-day model
+E2013_DEC|K02,K02,Pasir Mas,east_coast,2013-12-06,train_pool,True,2,Next-day model
+E2013_DEC|K03,K03,Tanah Merah,east_coast,2013-12-06,train_pool,True,2,Next-day model
+E2013_DEC|K04,K04,Machang,east_coast,2013-12-06,train_pool,True,2,Next-day model
+E2013_DEC|K05,K05,Kuala Krai,east_coast,2013-12-06,train_pool,True,2,Next-day model
+E2013_DEC|T03,T03,Dungun,east_coast,2013-12-11,train_pool,True,3,Next-day model
+E2014_DEC|K01,K01,Kota Bharu,east_coast,2014-12-17,backtest_2014_kelantan,False,0,Next-day model
+E2014_DEC|K02,K02,Pasir Mas,east_coast,2014-12-17,backtest_2014_kelantan,False,0,Next-day model
+E2014_DEC|K03,K03,Tanah Merah,east_coast,2014-12-17,backtest_2014_kelantan,False,0,Next-day model
+E2014_DEC|K04,K04,Machang,east_coast,2014-12-17,backtest_2014_kelantan,False,0,Next-day model
+E2014_DEC|K05,K05,Kuala Krai,east_coast,2014-12-17,backtest_2014_kelantan,True,1,Next-day model
+E2014_DEC|K06,K06,Gua Musang,east_coast,2014-12-17,backtest_2014_kelantan,False,0,Next-day model
+E2014_DEC|T01,T01,Kuala Terengganu,east_coast,2014-12-15,backtest_2014_kelantan,False,0,Next-day model
+E2014_DEC|T02,T02,Hulu Terengganu,east_coast,2014-12-15,backtest_2014_kelantan,False,0,Next-day model
+E2014_DEC|T03,T03,Dungun,east_coast,2014-12-17,backtest_2014_kelantan,False,0,Next-day model
+E2014_DEC|T04,T04,Besut,east_coast,2014-12-15,backtest_2014_kelantan,False,0,Next-day model
+E2014_JAN|K02,K02,Pasir Mas,east_coast,2014-01-12,train_pool,False,0,Next-day model
+E2016_DEC|K01,K01,Kota Bharu,east_coast,2016-12-04,train_pool,True,2,Next-day model
+E2016_DEC|T02,T02,Hulu Terengganu,east_coast,2016-12-31,train_pool,False,0,Next-day model
+E2016_DEC|T03,T03,Dungun,east_coast,2016-12-31,train_pool,False,0,Next-day model
+E2016_DEC|T04,T04,Besut,east_coast,2016-12-31,train_pool,False,0,Next-day model
+E2017_JAN2|K01,K01,Kota Bharu,east_coast,2017-01-21,train_pool,False,0,Next-day model
+E2017_JAN2|K02,K02,Pasir Mas,east_coast,2017-01-21,train_pool,False,0,Next-day model
+E2017_JAN2|K03,K03,Tanah Merah,east_coast,2017-01-21,train_pool,False,0,Next-day model
+E2017_JAN2|K04,K04,Machang,east_coast,2017-01-21,train_pool,False,0,Next-day model
+E2017_JAN|K03,K03,Tanah Merah,east_coast,2017-01-01,train_pool,False,0,Next-day model
+E2017_JAN|K05,K05,Kuala Krai,east_coast,2017-01-01,train_pool,False,0,Next-day model
+E2017_NOV|K01,K01,Kota Bharu,east_coast,2017-11-28,train_pool,True,2,Next-day model
+E2017_NOV|K02,K02,Pasir Mas,east_coast,2017-11-28,train_pool,True,2,Next-day model
+E2017_NOV|K03,K03,Tanah Merah,east_coast,2017-11-28,train_pool,True,1,Next-day model
+E2017_NOV|K04,K04,Machang,east_coast,2017-11-28,train_pool,True,2,Next-day model
+E2017_NOV|K05,K05,Kuala Krai,east_coast,2017-11-28,train_pool,False,0,Next-day model
+E2017_NOV|T02,T02,Hulu Terengganu,east_coast,2017-11-28,train_pool,False,0,Next-day model
+E2017_NOV|T03,T03,Dungun,east_coast,2017-11-28,train_pool,False,0,Next-day model
+E2017_NOV|T04,T04,Besut,east_coast,2017-11-28,train_pool,True,2,Next-day model
+E2018_JAN|T03,T03,Dungun,east_coast,2018-01-01,train_pool,False,0,Next-day model
+E2019_DEC|K01,K01,Kota Bharu,east_coast,2019-12-03,train_pool,False,0,Next-day model
+E2019_DEC|K02,K02,Pasir Mas,east_coast,2019-12-02,train_pool,False,0,Next-day model
+E2019_DEC|K03,K03,Tanah Merah,east_coast,2019-12-03,train_pool,True,3,Next-day model
+E2019_DEC|K04,K04,Machang,east_coast,2019-12-03,train_pool,True,3,Next-day model
+E2019_DEC|K05,K05,Kuala Krai,east_coast,2019-12-03,train_pool,False,0,Next-day model
+E2019_DEC|T01,T01,Kuala Terengganu,east_coast,2019-12-03,train_pool,False,0,Next-day model
+E2019_DEC|T02,T02,Hulu Terengganu,east_coast,2019-12-03,train_pool,False,0,Next-day model
+E2019_DEC|T03,T03,Dungun,east_coast,2019-12-03,train_pool,False,0,Next-day model
+E2019_DEC|T04,T04,Besut,east_coast,2019-12-03,train_pool,False,0,Next-day model
+E2020_DEC2|K02,K02,Pasir Mas,east_coast,2020-12-20,train_pool,False,0,Next-day model
+E2020_DEC2|K03,K03,Tanah Merah,east_coast,2020-12-20,train_pool,False,0,Next-day model
+E2020_DEC2|K05,K05,Kuala Krai,east_coast,2020-12-18,train_pool,False,0,Next-day model
+E2020_DEC2|T02,T02,Hulu Terengganu,east_coast,2020-12-20,train_pool,False,0,Next-day model
+E2020_DEC2|T03,T03,Dungun,east_coast,2020-12-20,train_pool,True,1,Next-day model
+E2020_DEC|K02,K02,Pasir Mas,east_coast,2020-12-08,train_pool,False,0,Next-day model
+E2020_NOV|T01,T01,Kuala Terengganu,east_coast,2020-11-28,train_pool,False,0,Next-day model
+E2020_NOV|T03,T03,Dungun,east_coast,2020-11-28,train_pool,False,0,Next-day model
+E2021_DEC3|K05,K05,Kuala Krai,east_coast,2021-12-30,backtest_2021_klang,False,0,Next-day model
+E2021_DEC3|T03,T03,Dungun,east_coast,2021-12-30,backtest_2021_klang,False,0,Next-day model
+E2021_DEC|K06,K06,Gua Musang,east_coast,2021-12-17,backtest_2021_klang,False,0,Next-day model
+E2021_DEC|T03,T03,Dungun,east_coast,2021-12-16,backtest_2021_klang,False,0,Next-day model
+E2021_JAN|K02,K02,Pasir Mas,east_coast,2021-01-07,train_pool,False,0,Next-day model
+E2021_JAN|K03,K03,Tanah Merah,east_coast,2021-01-07,train_pool,False,0,Next-day model
+E2021_JAN|K05,K05,Kuala Krai,east_coast,2021-01-07,train_pool,False,0,Next-day model
+E2021_JAN|K06,K06,Gua Musang,east_coast,2021-01-07,train_pool,False,0,Next-day model
+E2021_JAN|T02,T02,Hulu Terengganu,east_coast,2021-01-07,train_pool,False,0,Next-day model
+E2021_JAN|T03,T03,Dungun,east_coast,2021-01-07,train_pool,False,0,Next-day model
+E2021_JAN|T04,T04,Besut,east_coast,2021-01-07,train_pool,False,0,Next-day model
+E2022_DEC2|K01,K01,Kota Bharu,east_coast,2022-12-19,train_pool,True,3,Next-day model
+E2022_DEC2|K03,K03,Tanah Merah,east_coast,2022-12-19,train_pool,True,3,Next-day model
+E2022_DEC2|K04,K04,Machang,east_coast,2022-12-19,train_pool,True,1,Next-day model
+E2022_DEC2|K05,K05,Kuala Krai,east_coast,2022-12-19,train_pool,True,1,Next-day model
+E2022_DEC2|T01,T01,Kuala Terengganu,east_coast,2022-12-19,train_pool,True,3,Next-day model
+E2022_DEC2|T02,T02,Hulu Terengganu,east_coast,2022-12-19,train_pool,True,3,Next-day model
+E2022_DEC2|T03,T03,Dungun,east_coast,2022-12-19,train_pool,True,3,Next-day model
+E2022_DEC|K02,K02,Pasir Mas,east_coast,2022-12-12,train_pool,True,3,Next-day model
+E2022_DEC|T01,T01,Kuala Terengganu,east_coast,2022-12-12,train_pool,True,3,Next-day model
+E2022_DEC|T03,T03,Dungun,east_coast,2022-12-12,train_pool,True,1,Next-day model
+E2022_DEC|T04,T04,Besut,east_coast,2022-12-12,train_pool,True,3,Next-day model
+E2022_FEB|K01,K01,Kota Bharu,east_coast,2022-02-26,train_pool,False,0,Next-day model
+E2022_FEB|K02,K02,Pasir Mas,east_coast,2022-02-26,train_pool,False,0,Next-day model
+E2022_FEB|K03,K03,Tanah Merah,east_coast,2022-02-26,train_pool,False,0,Next-day model
+E2022_FEB|K04,K04,Machang,east_coast,2022-02-26,train_pool,False,0,Next-day model
+E2022_FEB|K05,K05,Kuala Krai,east_coast,2022-02-26,train_pool,False,0,Next-day model
+E2022_FEB|T01,T01,Kuala Terengganu,east_coast,2022-02-23,train_pool,False,0,Next-day model
+E2022_FEB|T02,T02,Hulu Terengganu,east_coast,2022-02-23,train_pool,False,0,Next-day model
+E2022_FEB|T03,T03,Dungun,east_coast,2022-02-23,train_pool,False,0,Next-day model
+E2022_FEB|T04,T04,Besut,east_coast,2022-02-23,train_pool,False,0,Next-day model
+E2023_DEC3|K02,K02,Pasir Mas,east_coast,2023-12-24,train_pool,False,0,Next-day model
+E2023_DEC3|K03,K03,Tanah Merah,east_coast,2023-12-24,train_pool,False,0,Next-day model
+E2023_DEC3|K05,K05,Kuala Krai,east_coast,2023-12-27,train_pool,True,3,Next-day model
+E2023_DEC3|K06,K06,Gua Musang,east_coast,2023-12-27,train_pool,False,0,Next-day model
+E2023_DEC3|T01,T01,Kuala Terengganu,east_coast,2023-12-23,train_pool,False,0,Next-day model
+E2023_DEC3|T02,T02,Hulu Terengganu,east_coast,2023-12-23,train_pool,False,0,Next-day model
+E2023_DEC3|T03,T03,Dungun,east_coast,2023-12-23,train_pool,False,0,Next-day model
+E2023_DEC3|T04,T04,Besut,east_coast,2023-12-23,train_pool,False,0,Next-day model
+E2023_DEC|K02,K02,Pasir Mas,east_coast,2023-12-16,train_pool,False,0,Next-day model
+E2023_DEC|K03,K03,Tanah Merah,east_coast,2023-12-16,train_pool,False,0,Next-day model
+E2023_DEC|K04,K04,Machang,east_coast,2023-12-16,train_pool,False,0,Next-day model
+E2023_DEC|K05,K05,Kuala Krai,east_coast,2023-12-16,train_pool,False,0,Next-day model
+E2023_DEC|T02,T02,Hulu Terengganu,east_coast,2023-12-16,train_pool,False,0,Next-day model
+E2023_DEC|T03,T03,Dungun,east_coast,2023-12-16,train_pool,False,0,Next-day model
+E2023_NOV|K01,K01,Kota Bharu,east_coast,2023-12-01,train_pool,True,3,Next-day model
+E2023_NOV|K02,K02,Pasir Mas,east_coast,2023-12-01,train_pool,True,3,Next-day model
+E2023_NOV|T01,T01,Kuala Terengganu,east_coast,2023-11-20,train_pool,False,0,Next-day model
+E2023_NOV|T03,T03,Dungun,east_coast,2023-11-20,train_pool,False,0,Next-day model
+E2023_NOV|T04,T04,Besut,east_coast,2023-11-20,train_pool,False,0,Next-day model
+E2024_DEC|K03,K03,Tanah Merah,east_coast,2024-12-29,train_pool,False,0,Next-day model
+E2024_DEC|K04,K04,Machang,east_coast,2024-12-29,train_pool,False,0,Next-day model
+E2024_DEC|K05,K05,Kuala Krai,east_coast,2024-12-29,train_pool,False,0,Next-day model
+E2024_DEC|T02,T02,Hulu Terengganu,east_coast,2024-12-29,train_pool,False,0,Next-day model
+E2024_JAN|T02,T02,Hulu Terengganu,east_coast,2024-01-24,train_pool,False,0,Next-day model
+E2024_JAN|T03,T03,Dungun,east_coast,2024-01-24,train_pool,True,1,Next-day model
+E2024_JAN|T04,T04,Besut,east_coast,2024-01-24,train_pool,False,0,Next-day model
+E2024_NOV|K01,K01,Kota Bharu,east_coast,2024-11-27,train_pool,True,1,Next-day model
+E2024_NOV|K02,K02,Pasir Mas,east_coast,2024-11-24,train_pool,False,0,Next-day model
+E2024_NOV|K03,K03,Tanah Merah,east_coast,2024-11-27,train_pool,True,1,Next-day model
+E2024_NOV|K04,K04,Machang,east_coast,2024-11-27,train_pool,True,1,Next-day model
+E2024_NOV|K05,K05,Kuala Krai,east_coast,2024-11-27,train_pool,True,1,Next-day model
+E2024_NOV|K06,K06,Gua Musang,east_coast,2024-11-29,train_pool,True,1,Next-day model
+E2024_NOV|T02,T02,Hulu Terengganu,east_coast,2024-11-27,train_pool,True,3,Next-day model
+E2024_NOV|T03,T03,Dungun,east_coast,2024-11-24,train_pool,True,2,Next-day model
+E2024_NOV|T04,T04,Besut,east_coast,2024-11-27,train_pool,True,1,Next-day model
+W2012_MAY_HL|L01,L01,Hulu Langat (Kajang),west_coast,2012-05-02,train_pool,False,0,Next-day model
+W2016_OCT_KLG|W01,W01,Klang,west_coast,2016-10-17,train_pool,False,0,Next-day model
+W2017_NOV_HL|L01,L01,Hulu Langat (Kajang),west_coast,2017-11-14,train_pool,False,0,Next-day model
+W2017_NOV_KLG|W01,W01,Klang,west_coast,2017-11-07,train_pool,False,0,Next-day model
+W2020_NOV_HL|L01,L01,Hulu Langat (Kajang),west_coast,2020-11-05,train_pool,False,0,Next-day model
+W2021_DEC_KL|W03,W03,Kuala Lumpur,west_coast,2021-12-18,backtest_2021_klang,False,0,Next-day model
+W2021_DEC_SEL|L01,L01,Hulu Langat (Kajang),west_coast,2021-12-17,backtest_2021_klang,False,0,Next-day model
+W2021_DEC_SEL|L02,L02,Sepang,west_coast,2021-12-17,backtest_2021_klang,False,0,Next-day model
+W2021_DEC_SEL|L03,L03,Kuala Langat (Banting),west_coast,2021-12-18,backtest_2021_klang,False,0,Next-day model
+W2021_DEC_SEL|W01,W01,Klang,west_coast,2021-12-17,backtest_2021_klang,False,0,Next-day model
+W2021_DEC_SEL|W02,W02,Petaling (Shah Alam),west_coast,2021-12-17,backtest_2021_klang,False,0,Next-day model
+W2021_DEC_SEL|W04,W04,Gombak,west_coast,2021-12-18,backtest_2021_klang,False,0,Next-day model
+W2021_OCT_KLG|W01,W01,Klang,west_coast,2021-10-20,train_pool,False,0,Next-day model
+W2022_APR_KL|W03,W03,Kuala Lumpur,west_coast,2022-04-25,train_pool,False,0,Next-day model
+W2022_AUG_SA|W02,W02,Petaling (Shah Alam),west_coast,2022-08-20,train_pool,False,0,Next-day model
+W2022_JUN_KLG|L03,L03,Kuala Langat (Banting),west_coast,2022-06-24,train_pool,False,0,Next-day model
+W2022_JUN_KLG|W01,W01,Klang,west_coast,2022-06-24,train_pool,False,0,Next-day model
+W2022_MAR_KL|W03,W03,Kuala Lumpur,west_coast,2022-03-07,train_pool,False,0,Next-day model
+W2022_NOV_KLG|W01,W01,Klang,west_coast,2022-11-10,train_pool,False,0,Next-day model
+W2022_NOV_KLG|W02,W02,Petaling (Shah Alam),west_coast,2022-11-10,train_pool,False,0,Next-day model
+W2023_DEC_KLG|W01,W01,Klang,west_coast,2023-12-27,train_pool,True,1,Next-day model
+W2023_DEC_PJ|W02,W02,Petaling (Shah Alam),west_coast,2023-12-17,train_pool,True,3,Next-day model
+W2023_JUN_KLG|W01,W01,Klang,west_coast,2023-06-04,train_pool,False,0,Next-day model
+W2023_NOV_SEL2|L03,L03,Kuala Langat (Banting),west_coast,2023-11-08,train_pool,True,3,Next-day model
+W2023_NOV_SEL2|W02,W02,Petaling (Shah Alam),west_coast,2023-11-08,train_pool,True,3,Next-day model
+W2023_NOV_SEL|L01,L01,Hulu Langat (Kajang),west_coast,2023-11-06,train_pool,True,1,Next-day model
+W2023_NOV_SEL|L02,L02,Sepang,west_coast,2023-11-06,train_pool,False,0,Next-day model
+W2023_NOV_SEL|W02,W02,Petaling (Shah Alam),west_coast,2023-11-06,train_pool,True,3,Next-day model
+W2023_NOV_SEL|W04,W04,Gombak,west_coast,2023-11-06,train_pool,True,1,Next-day model
+W2023_OCT_KL|W03,W03,Kuala Lumpur,west_coast,2023-10-10,train_pool,False,0,Next-day model
+W2023_OCT_KV|L01,L01,Hulu Langat (Kajang),west_coast,2023-10-23,train_pool,False,0,Next-day model
+W2023_OCT_KV|W02,W02,Petaling (Shah Alam),west_coast,2023-10-23,train_pool,True,2,Next-day model
+W2023_OCT_KV|W03,W03,Kuala Lumpur,west_coast,2023-10-23,train_pool,False,0,Next-day model
+W2024_APR_KL|W03,W03,Kuala Lumpur,west_coast,2024-04-18,train_pool,False,0,Next-day model
+W2024_APR_KV|W02,W02,Petaling (Shah Alam),west_coast,2024-04-30,train_pool,True,3,Next-day model
+W2024_APR_KV|W03,W03,Kuala Lumpur,west_coast,2024-04-30,train_pool,False,0,Next-day model
+W2024_APR_KV|W04,W04,Gombak,west_coast,2024-04-30,train_pool,False,0,Next-day model
+W2024_APR_SEL|W01,W01,Klang,west_coast,2024-04-16,train_pool,False,0,Next-day model
+W2024_APR_SEL|W02,W02,Petaling (Shah Alam),west_coast,2024-04-16,train_pool,False,0,Next-day model
+W2024_AUG_KLG|W01,W01,Klang,west_coast,2024-08-20,train_pool,False,0,Next-day model
+W2024_AUG_KLG|W02,W02,Petaling (Shah Alam),west_coast,2024-08-20,train_pool,False,0,Next-day model
+W2024_AUG_KL|W03,W03,Kuala Lumpur,west_coast,2024-08-22,train_pool,False,0,Next-day model
+W2024_MAR_KLG|W01,W01,Klang,west_coast,2024-03-30,train_pool,False,0,Next-day model
+W2024_MAY_HL|L01,L01,Hulu Langat (Kajang),west_coast,2024-05-08,train_pool,False,0,Next-day model
+W2024_NOV_KLG2|W01,W01,Klang,west_coast,2024-11-29,train_pool,False,0,Next-day model
+W2024_NOV_KLG|W01,W01,Klang,west_coast,2024-11-25,train_pool,True,3,Next-day model
+W2024_NOV_PJ|W02,W02,Petaling (Shah Alam),west_coast,2024-11-14,train_pool,False,0,Next-day model
+W2024_NOV_SEL|W01,W01,Klang,west_coast,2024-11-12,train_pool,False,0,Next-day model
+W2024_NOV_SEL|W02,W02,Petaling (Shah Alam),west_coast,2024-11-12,train_pool,False,0,Next-day model
+W2024_NOV_SEL|W03,W03,Kuala Lumpur,west_coast,2024-11-12,train_pool,False,0,Next-day model
+W2024_OCT_KLG|W01,W01,Klang,west_coast,2024-10-09,train_pool,False,0,Next-day model
+W2024_OCT_KL|W03,W03,Kuala Lumpur,west_coast,2024-10-15,train_pool,False,0,Next-day model
+W2024_SEP_KLG|W01,W01,Klang,west_coast,2024-09-29,train_pool,False,0,Next-day model
+E2011_JAN|K01,K01,Kota Bharu,east_coast,2011-01-09,train_pool,True,2,3-day early-warning model
+E2011_JAN|K02,K02,Pasir Mas,east_coast,2011-01-09,train_pool,True,2,3-day early-warning model
+E2011_JAN|K03,K03,Tanah Merah,east_coast,2011-01-09,train_pool,True,2,3-day early-warning model
+E2011_JAN|T03,T03,Dungun,east_coast,2011-01-09,train_pool,True,2,3-day early-warning model
+E2011_JAN|T04,T04,Besut,east_coast,2011-01-09,train_pool,True,2,3-day early-warning model
+E2011_NOV|K02,K02,Pasir Mas,east_coast,2011-11-24,train_pool,True,1,3-day early-warning model
+E2011_NOV|T02,T02,Hulu Terengganu,east_coast,2011-11-24,train_pool,False,0,3-day early-warning model
+E2011_NOV|T04,T04,Besut,east_coast,2011-11-24,train_pool,True,1,3-day early-warning model
+E2013_DEC|K02,K02,Pasir Mas,east_coast,2013-12-06,train_pool,True,1,3-day early-warning model
+E2013_DEC|K03,K03,Tanah Merah,east_coast,2013-12-06,train_pool,True,2,3-day early-warning model
+E2013_DEC|K04,K04,Machang,east_coast,2013-12-06,train_pool,True,2,3-day early-warning model
+E2013_DEC|K05,K05,Kuala Krai,east_coast,2013-12-06,train_pool,True,2,3-day early-warning model
+E2013_DEC|T03,T03,Dungun,east_coast,2013-12-11,train_pool,True,3,3-day early-warning model
+E2014_DEC|K01,K01,Kota Bharu,east_coast,2014-12-17,backtest_2014_kelantan,False,0,3-day early-warning model
+E2014_DEC|K02,K02,Pasir Mas,east_coast,2014-12-17,backtest_2014_kelantan,False,0,3-day early-warning model
+E2014_DEC|K03,K03,Tanah Merah,east_coast,2014-12-17,backtest_2014_kelantan,False,0,3-day early-warning model
+E2014_DEC|K04,K04,Machang,east_coast,2014-12-17,backtest_2014_kelantan,False,0,3-day early-warning model
+E2014_DEC|K05,K05,Kuala Krai,east_coast,2014-12-17,backtest_2014_kelantan,False,0,3-day early-warning model
+E2014_DEC|K06,K06,Gua Musang,east_coast,2014-12-17,backtest_2014_kelantan,False,0,3-day early-warning model
+E2014_DEC|T01,T01,Kuala Terengganu,east_coast,2014-12-15,backtest_2014_kelantan,False,0,3-day early-warning model
+E2014_DEC|T02,T02,Hulu Terengganu,east_coast,2014-12-15,backtest_2014_kelantan,False,0,3-day early-warning model
+E2014_DEC|T03,T03,Dungun,east_coast,2014-12-17,backtest_2014_kelantan,False,0,3-day early-warning model
+E2014_DEC|T04,T04,Besut,east_coast,2014-12-15,backtest_2014_kelantan,False,0,3-day early-warning model
+E2014_JAN|K02,K02,Pasir Mas,east_coast,2014-01-12,train_pool,False,0,3-day early-warning model
+E2016_DEC|K01,K01,Kota Bharu,east_coast,2016-12-04,train_pool,True,2,3-day early-warning model
+E2016_DEC|T02,T02,Hulu Terengganu,east_coast,2016-12-31,train_pool,False,0,3-day early-warning model
+E2016_DEC|T03,T03,Dungun,east_coast,2016-12-31,train_pool,False,0,3-day early-warning model
+E2016_DEC|T04,T04,Besut,east_coast,2016-12-31,train_pool,False,0,3-day early-warning model
+E2017_JAN2|K01,K01,Kota Bharu,east_coast,2017-01-21,train_pool,False,0,3-day early-warning model
+E2017_JAN2|K02,K02,Pasir Mas,east_coast,2017-01-21,train_pool,False,0,3-day early-warning model
+E2017_JAN2|K03,K03,Tanah Merah,east_coast,2017-01-21,train_pool,False,0,3-day early-warning model
+E2017_JAN2|K04,K04,Machang,east_coast,2017-01-21,train_pool,False,0,3-day early-warning model
+E2017_JAN|K03,K03,Tanah Merah,east_coast,2017-01-01,train_pool,False,0,3-day early-warning model
+E2017_JAN|K05,K05,Kuala Krai,east_coast,2017-01-01,train_pool,False,0,3-day early-warning model
+E2017_NOV|K01,K01,Kota Bharu,east_coast,2017-11-28,train_pool,True,1,3-day early-warning model
+E2017_NOV|K02,K02,Pasir Mas,east_coast,2017-11-28,train_pool,True,2,3-day early-warning model
+E2017_NOV|K03,K03,Tanah Merah,east_coast,2017-11-28,train_pool,False,0,3-day early-warning model
+E2017_NOV|K04,K04,Machang,east_coast,2017-11-28,train_pool,False,0,3-day early-warning model
+E2017_NOV|K05,K05,Kuala Krai,east_coast,2017-11-28,train_pool,False,0,3-day early-warning model
+E2017_NOV|T02,T02,Hulu Terengganu,east_coast,2017-11-28,train_pool,False,0,3-day early-warning model
+E2017_NOV|T03,T03,Dungun,east_coast,2017-11-28,train_pool,False,0,3-day early-warning model
+E2017_NOV|T04,T04,Besut,east_coast,2017-11-28,train_pool,True,1,3-day early-warning model
+E2018_JAN|T03,T03,Dungun,east_coast,2018-01-01,train_pool,False,0,3-day early-warning model
+E2019_DEC|K01,K01,Kota Bharu,east_coast,2019-12-03,train_pool,False,0,3-day early-warning model
+E2019_DEC|K02,K02,Pasir Mas,east_coast,2019-12-02,train_pool,False,0,3-day early-warning model
+E2019_DEC|K03,K03,Tanah Merah,east_coast,2019-12-03,train_pool,False,0,3-day early-warning model
+E2019_DEC|K04,K04,Machang,east_coast,2019-12-03,train_pool,False,0,3-day early-warning model
+E2019_DEC|K05,K05,Kuala Krai,east_coast,2019-12-03,train_pool,False,0,3-day early-warning model
+E2019_DEC|T01,T01,Kuala Terengganu,east_coast,2019-12-03,train_pool,False,0,3-day early-warning model
+E2019_DEC|T02,T02,Hulu Terengganu,east_coast,2019-12-03,train_pool,False,0,3-day early-warning model
+E2019_DEC|T03,T03,Dungun,east_coast,2019-12-03,train_pool,False,0,3-day early-warning model
+E2019_DEC|T04,T04,Besut,east_coast,2019-12-03,train_pool,False,0,3-day early-warning model
+E2020_DEC2|K02,K02,Pasir Mas,east_coast,2020-12-20,train_pool,False,0,3-day early-warning model
+E2020_DEC2|K03,K03,Tanah Merah,east_coast,2020-12-20,train_pool,False,0,3-day early-warning model
+E2020_DEC2|K05,K05,Kuala Krai,east_coast,2020-12-18,train_pool,False,0,3-day early-warning model
+E2020_DEC2|T02,T02,Hulu Terengganu,east_coast,2020-12-20,train_pool,False,0,3-day early-warning model
+E2020_DEC2|T03,T03,Dungun,east_coast,2020-12-20,train_pool,True,1,3-day early-warning model
+E2020_DEC|K02,K02,Pasir Mas,east_coast,2020-12-08,train_pool,False,0,3-day early-warning model
+E2020_NOV|T01,T01,Kuala Terengganu,east_coast,2020-11-28,train_pool,False,0,3-day early-warning model
+E2020_NOV|T03,T03,Dungun,east_coast,2020-11-28,train_pool,True,1,3-day early-warning model
+E2021_DEC3|K05,K05,Kuala Krai,east_coast,2021-12-30,backtest_2021_klang,False,0,3-day early-warning model
+E2021_DEC3|T03,T03,Dungun,east_coast,2021-12-30,backtest_2021_klang,False,0,3-day early-warning model
+E2021_DEC|K06,K06,Gua Musang,east_coast,2021-12-17,backtest_2021_klang,False,0,3-day early-warning model
+E2021_DEC|T03,T03,Dungun,east_coast,2021-12-16,backtest_2021_klang,False,0,3-day early-warning model
+E2021_JAN|K02,K02,Pasir Mas,east_coast,2021-01-07,train_pool,False,0,3-day early-warning model
+E2021_JAN|K03,K03,Tanah Merah,east_coast,2021-01-07,train_pool,False,0,3-day early-warning model
+E2021_JAN|K05,K05,Kuala Krai,east_coast,2021-01-07,train_pool,False,0,3-day early-warning model
+E2021_JAN|K06,K06,Gua Musang,east_coast,2021-01-07,train_pool,False,0,3-day early-warning model
+E2021_JAN|T02,T02,Hulu Terengganu,east_coast,2021-01-07,train_pool,False,0,3-day early-warning model
+E2021_JAN|T03,T03,Dungun,east_coast,2021-01-07,train_pool,False,0,3-day early-warning model
+E2021_JAN|T04,T04,Besut,east_coast,2021-01-07,train_pool,False,0,3-day early-warning model
+E2022_DEC2|K01,K01,Kota Bharu,east_coast,2022-12-19,train_pool,True,1,3-day early-warning model
+E2022_DEC2|K03,K03,Tanah Merah,east_coast,2022-12-19,train_pool,True,1,3-day early-warning model
+E2022_DEC2|K04,K04,Machang,east_coast,2022-12-19,train_pool,True,1,3-day early-warning model
+E2022_DEC2|K05,K05,Kuala Krai,east_coast,2022-12-19,train_pool,True,1,3-day early-warning model
+E2022_DEC2|T01,T01,Kuala Terengganu,east_coast,2022-12-19,train_pool,True,3,3-day early-warning model
+E2022_DEC2|T02,T02,Hulu Terengganu,east_coast,2022-12-19,train_pool,True,3,3-day early-warning model
+E2022_DEC2|T03,T03,Dungun,east_coast,2022-12-19,train_pool,True,3,3-day early-warning model
+E2022_DEC|K02,K02,Pasir Mas,east_coast,2022-12-12,train_pool,True,3,3-day early-warning model
+E2022_DEC|T01,T01,Kuala Terengganu,east_coast,2022-12-12,train_pool,True,3,3-day early-warning model
+E2022_DEC|T03,T03,Dungun,east_coast,2022-12-12,train_pool,True,1,3-day early-warning model
+E2022_DEC|T04,T04,Besut,east_coast,2022-12-12,train_pool,True,3,3-day early-warning model
+E2022_FEB|K01,K01,Kota Bharu,east_coast,2022-02-26,train_pool,False,0,3-day early-warning model
+E2022_FEB|K02,K02,Pasir Mas,east_coast,2022-02-26,train_pool,False,0,3-day early-warning model
+E2022_FEB|K03,K03,Tanah Merah,east_coast,2022-02-26,train_pool,False,0,3-day early-warning model
+E2022_FEB|K04,K04,Machang,east_coast,2022-02-26,train_pool,False,0,3-day early-warning model
+E2022_FEB|K05,K05,Kuala Krai,east_coast,2022-02-26,train_pool,False,0,3-day early-warning model
+E2022_FEB|T01,T01,Kuala Terengganu,east_coast,2022-02-23,train_pool,False,0,3-day early-warning model
+E2022_FEB|T02,T02,Hulu Terengganu,east_coast,2022-02-23,train_pool,False,0,3-day early-warning model
+E2022_FEB|T03,T03,Dungun,east_coast,2022-02-23,train_pool,False,0,3-day early-warning model
+E2022_FEB|T04,T04,Besut,east_coast,2022-02-23,train_pool,False,0,3-day early-warning model
+E2023_DEC3|K02,K02,Pasir Mas,east_coast,2023-12-24,train_pool,False,0,3-day early-warning model
+E2023_DEC3|K03,K03,Tanah Merah,east_coast,2023-12-24,train_pool,False,0,3-day early-warning model
+E2023_DEC3|K05,K05,Kuala Krai,east_coast,2023-12-27,train_pool,True,1,3-day early-warning model
+E2023_DEC3|K06,K06,Gua Musang,east_coast,2023-12-27,train_pool,False,0,3-day early-warning model
+E2023_DEC3|T01,T01,Kuala Terengganu,east_coast,2023-12-23,train_pool,False,0,3-day early-warning model
+E2023_DEC3|T02,T02,Hulu Terengganu,east_coast,2023-12-23,train_pool,False,0,3-day early-warning model
+E2023_DEC3|T03,T03,Dungun,east_coast,2023-12-23,train_pool,False,0,3-day early-warning model
+E2023_DEC3|T04,T04,Besut,east_coast,2023-12-23,train_pool,False,0,3-day early-warning model
+E2023_DEC|K02,K02,Pasir Mas,east_coast,2023-12-16,train_pool,False,0,3-day early-warning model
+E2023_DEC|K03,K03,Tanah Merah,east_coast,2023-12-16,train_pool,False,0,3-day early-warning model
+E2023_DEC|K04,K04,Machang,east_coast,2023-12-16,train_pool,False,0,3-day early-warning model
+E2023_DEC|K05,K05,Kuala Krai,east_coast,2023-12-16,train_pool,False,0,3-day early-warning model
+E2023_DEC|T02,T02,Hulu Terengganu,east_coast,2023-12-16,train_pool,False,0,3-day early-warning model
+E2023_DEC|T03,T03,Dungun,east_coast,2023-12-16,train_pool,False,0,3-day early-warning model
+E2023_NOV|K01,K01,Kota Bharu,east_coast,2023-12-01,train_pool,True,3,3-day early-warning model
+E2023_NOV|K02,K02,Pasir Mas,east_coast,2023-12-01,train_pool,True,3,3-day early-warning model
+E2023_NOV|T01,T01,Kuala Terengganu,east_coast,2023-11-20,train_pool,False,0,3-day early-warning model
+E2023_NOV|T03,T03,Dungun,east_coast,2023-11-20,train_pool,False,0,3-day early-warning model
+E2023_NOV|T04,T04,Besut,east_coast,2023-11-20,train_pool,False,0,3-day early-warning model
+E2024_DEC|K03,K03,Tanah Merah,east_coast,2024-12-29,train_pool,False,0,3-day early-warning model
+E2024_DEC|K04,K04,Machang,east_coast,2024-12-29,train_pool,False,0,3-day early-warning model
+E2024_DEC|K05,K05,Kuala Krai,east_coast,2024-12-29,train_pool,False,0,3-day early-warning model
+E2024_DEC|T02,T02,Hulu Terengganu,east_coast,2024-12-29,train_pool,False,0,3-day early-warning model
+E2024_JAN|T02,T02,Hulu Terengganu,east_coast,2024-01-24,train_pool,False,0,3-day early-warning model
+E2024_JAN|T03,T03,Dungun,east_coast,2024-01-24,train_pool,False,0,3-day early-warning model
+E2024_JAN|T04,T04,Besut,east_coast,2024-01-24,train_pool,False,0,3-day early-warning model
+E2024_NOV|K01,K01,Kota Bharu,east_coast,2024-11-27,train_pool,False,0,3-day early-warning model
+E2024_NOV|K02,K02,Pasir Mas,east_coast,2024-11-24,train_pool,False,0,3-day early-warning model
+E2024_NOV|K03,K03,Tanah Merah,east_coast,2024-11-27,train_pool,True,1,3-day early-warning model
+E2024_NOV|K04,K04,Machang,east_coast,2024-11-27,train_pool,True,1,3-day early-warning model
+E2024_NOV|K05,K05,Kuala Krai,east_coast,2024-11-27,train_pool,False,0,3-day early-warning model
+E2024_NOV|K06,K06,Gua Musang,east_coast,2024-11-29,train_pool,False,0,3-day early-warning model
+E2024_NOV|T02,T02,Hulu Terengganu,east_coast,2024-11-27,train_pool,False,0,3-day early-warning model
+E2024_NOV|T03,T03,Dungun,east_coast,2024-11-24,train_pool,False,0,3-day early-warning model
+E2024_NOV|T04,T04,Besut,east_coast,2024-11-27,train_pool,False,0,3-day early-warning model
+W2012_MAY_HL|L01,L01,Hulu Langat (Kajang),west_coast,2012-05-02,train_pool,False,0,3-day early-warning model
+W2016_OCT_KLG|W01,W01,Klang,west_coast,2016-10-17,train_pool,True,3,3-day early-warning model
+W2017_NOV_HL|L01,L01,Hulu Langat (Kajang),west_coast,2017-11-14,train_pool,True,3,3-day early-warning model
+W2017_NOV_KLG|W01,W01,Klang,west_coast,2017-11-07,train_pool,True,3,3-day early-warning model
+W2020_NOV_HL|L01,L01,Hulu Langat (Kajang),west_coast,2020-11-05,train_pool,False,0,3-day early-warning model
+W2021_DEC_KL|W03,W03,Kuala Lumpur,west_coast,2021-12-18,backtest_2021_klang,True,3,3-day early-warning model
+W2021_DEC_SEL|L01,L01,Hulu Langat (Kajang),west_coast,2021-12-17,backtest_2021_klang,False,0,3-day early-warning model
+W2021_DEC_SEL|L02,L02,Sepang,west_coast,2021-12-17,backtest_2021_klang,False,0,3-day early-warning model
+W2021_DEC_SEL|L03,L03,Kuala Langat (Banting),west_coast,2021-12-18,backtest_2021_klang,True,1,3-day early-warning model
+W2021_DEC_SEL|W01,W01,Klang,west_coast,2021-12-17,backtest_2021_klang,True,2,3-day early-warning model
+W2021_DEC_SEL|W02,W02,Petaling (Shah Alam),west_coast,2021-12-17,backtest_2021_klang,False,0,3-day early-warning model
+W2021_DEC_SEL|W04,W04,Gombak,west_coast,2021-12-18,backtest_2021_klang,False,0,3-day early-warning model
+W2021_OCT_KLG|W01,W01,Klang,west_coast,2021-10-20,train_pool,False,0,3-day early-warning model
+W2022_APR_KL|W03,W03,Kuala Lumpur,west_coast,2022-04-25,train_pool,True,3,3-day early-warning model
+W2022_AUG_SA|W02,W02,Petaling (Shah Alam),west_coast,2022-08-20,train_pool,False,0,3-day early-warning model
+W2022_JUN_KLG|L03,L03,Kuala Langat (Banting),west_coast,2022-06-24,train_pool,False,0,3-day early-warning model
+W2022_JUN_KLG|W01,W01,Klang,west_coast,2022-06-24,train_pool,False,0,3-day early-warning model
+W2022_MAR_KL|W03,W03,Kuala Lumpur,west_coast,2022-03-07,train_pool,False,0,3-day early-warning model
+W2022_NOV_KLG|W01,W01,Klang,west_coast,2022-11-10,train_pool,True,3,3-day early-warning model
+W2022_NOV_KLG|W02,W02,Petaling (Shah Alam),west_coast,2022-11-10,train_pool,True,3,3-day early-warning model
+W2023_DEC_KLG|W01,W01,Klang,west_coast,2023-12-27,train_pool,False,0,3-day early-warning model
+W2023_DEC_PJ|W02,W02,Petaling (Shah Alam),west_coast,2023-12-17,train_pool,True,2,3-day early-warning model
+W2023_JUN_KLG|W01,W01,Klang,west_coast,2023-06-04,train_pool,False,0,3-day early-warning model
+W2023_NOV_SEL2|L03,L03,Kuala Langat (Banting),west_coast,2023-11-08,train_pool,True,1,3-day early-warning model
+W2023_NOV_SEL2|W02,W02,Petaling (Shah Alam),west_coast,2023-11-08,train_pool,True,3,3-day early-warning model
+W2023_NOV_SEL|L01,L01,Hulu Langat (Kajang),west_coast,2023-11-06,train_pool,True,1,3-day early-warning model
+W2023_NOV_SEL|L02,L02,Sepang,west_coast,2023-11-06,train_pool,False,0,3-day early-warning model
+W2023_NOV_SEL|W02,W02,Petaling (Shah Alam),west_coast,2023-11-06,train_pool,True,3,3-day early-warning model
+W2023_NOV_SEL|W04,W04,Gombak,west_coast,2023-11-06,train_pool,True,1,3-day early-warning model
+W2023_OCT_KL|W03,W03,Kuala Lumpur,west_coast,2023-10-10,train_pool,False,0,3-day early-warning model
+W2023_OCT_KV|L01,L01,Hulu Langat (Kajang),west_coast,2023-10-23,train_pool,False,0,3-day early-warning model
+W2023_OCT_KV|W02,W02,Petaling (Shah Alam),west_coast,2023-10-23,train_pool,True,3,3-day early-warning model
+W2023_OCT_KV|W03,W03,Kuala Lumpur,west_coast,2023-10-23,train_pool,True,2,3-day early-warning model
+W2024_APR_KL|W03,W03,Kuala Lumpur,west_coast,2024-04-18,train_pool,True,2,3-day early-warning model
+W2024_APR_KV|W02,W02,Petaling (Shah Alam),west_coast,2024-04-30,train_pool,True,3,3-day early-warning model
+W2024_APR_KV|W03,W03,Kuala Lumpur,west_coast,2024-04-30,train_pool,False,0,3-day early-warning model
+W2024_APR_KV|W04,W04,Gombak,west_coast,2024-04-30,train_pool,False,0,3-day early-warning model
+W2024_APR_SEL|W01,W01,Klang,west_coast,2024-04-16,train_pool,False,0,3-day early-warning model
+W2024_APR_SEL|W02,W02,Petaling (Shah Alam),west_coast,2024-04-16,train_pool,False,0,3-day early-warning model
+W2024_AUG_KLG|W01,W01,Klang,west_coast,2024-08-20,train_pool,False,0,3-day early-warning model
+W2024_AUG_KLG|W02,W02,Petaling (Shah Alam),west_coast,2024-08-20,train_pool,False,0,3-day early-warning model
+W2024_AUG_KL|W03,W03,Kuala Lumpur,west_coast,2024-08-22,train_pool,False,0,3-day early-warning model
+W2024_MAR_KLG|W01,W01,Klang,west_coast,2024-03-30,train_pool,False,0,3-day early-warning model
+W2024_MAY_HL|L01,L01,Hulu Langat (Kajang),west_coast,2024-05-08,train_pool,False,0,3-day early-warning model
+W2024_NOV_KLG2|W01,W01,Klang,west_coast,2024-11-29,train_pool,True,2,3-day early-warning model
+W2024_NOV_KLG|W01,W01,Klang,west_coast,2024-11-25,train_pool,True,1,3-day early-warning model
+W2024_NOV_PJ|W02,W02,Petaling (Shah Alam),west_coast,2024-11-14,train_pool,False,0,3-day early-warning model
+W2024_NOV_SEL|W01,W01,Klang,west_coast,2024-11-12,train_pool,False,0,3-day early-warning model
+W2024_NOV_SEL|W02,W02,Petaling (Shah Alam),west_coast,2024-11-12,train_pool,False,0,3-day early-warning model
+W2024_NOV_SEL|W03,W03,Kuala Lumpur,west_coast,2024-11-12,train_pool,False,0,3-day early-warning model
+W2024_OCT_KLG|W01,W01,Klang,west_coast,2024-10-09,train_pool,False,0,3-day early-warning model
+W2024_OCT_KL|W03,W03,Kuala Lumpur,west_coast,2024-10-15,train_pool,False,0,3-day early-warning model
+W2024_SEP_KLG|W01,W01,Klang,west_coast,2024-09-29,train_pool,False,0,3-day early-warning model

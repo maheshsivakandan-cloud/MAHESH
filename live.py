@@ -136,6 +136,12 @@ def build_outlook():
     model = XGBClassifier()
     model.load_model(APP / "xgboost_final.json")
     feats = cfg["features"]
+    # satellite rain (IMERG/CHIRPS) is not available for forecast days: use the forecast rain in its place
+    stand_in = {"rain_imerg_mm": "rain_mm", "imerg_3d_mm": "rain_3d_mm", "imerg_7d_mm": "rain_7d_mm",
+                "imerg_max_7d_mm": "rain_max_7d_mm", "imerg_api_k090": "api_k090", "rain_chirps_mm": "rain_mm"}
+    for c in feats:
+        if c not in f:
+            f[c] = f[stand_in[c]] if c in stand_in else 0.0
     f["p"] = model.predict_proba(f[feats].astype(float).fillna(0))[:, 1]
     thr = f.region.map(cfg["thresholds"]["xgboost"])
     f["threshold"] = thr

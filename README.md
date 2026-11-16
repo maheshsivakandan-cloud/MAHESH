@@ -6,7 +6,10 @@ Final-year project: next-day flood prediction for 17 districts in the Kelantan, 
 
 ```bash
 pip install -r requirements.txt
-python train_models.py      # ~6 min: trains, evaluates, writes models/, results/, app_data/
+python train_models.py           # ~11 min: trains, evaluates, writes models/, results/, app_data/
+python evaluate_extra.py         # ~30 s: confidence ranges, significance tests, calibration
+python early_warning.py          # ~1 min: early-warning comparison
+python -m pytest tests           # data and pipeline checks
 python -m streamlit run app.py   # dashboard at http://localhost:8501
 ```
 
@@ -18,57 +21,60 @@ The dataset is read from `../flood_dataset_workspace/malaysia_flood_dataset_2010
 
 | Path | What it is |
 |---|---|
-| `train_models.py` | The whole modelling pipeline: nested year-block CV, baselines, backtests, random-split and cross-coast tests, feature importance |
-| `app.py` | Streamlit dashboard (8 pages, white theme in `.streamlit/config.toml`). Reads `app_data/` |
-| `live.py` | Live outlook: builds the same features from Open-Meteo forecasts and GloFAS river forecasts, scores them with the final XGBoost model |
-| `models/` | Final XGBoost (`.json`) and Random Forest (`.joblib`), plus features, hyperparameters and alarm thresholds |
+| `train_models.py` | Main pipeline: nested year-block CV, baselines, backtests, random-split and cross-coast tests, feature importance, ablation |
+| `evaluate_extra.py` | Bootstrap 95% ranges and significance tests (H2), calibration, rainfall comparison |
+| `early_warning.py` | Next-day vs 3-day model: how often each warns before the first flood day |
+| `tests/test_data.py` | 40 automated checks: completeness, ranges, no look-ahead, labels, splits, out-of-fold scoring |
+| `app.py`, `chat.py`, `live.py` | Dashboard, Gemini flood assistant, live outlook |
+| `models/` | Final XGBoost (`.json`), Random Forest (`.joblib`), early-warning XGBoost, features, settings and thresholds |
 | `results/` | Metric tables for the thesis (CSV) |
-| `app_data/` | Dashboard data. `predictions.csv` has one row per district-day, with each model's probability and alarm. **These CSVs load straight into Power BI** |
+| `app_data/` | Dashboard data. `predictions.csv` has one row per district-day with each model's probability and alarm. **These CSVs load straight into Power BI** |
 
 ## Method in one paragraph
 
 - **Target:** `flood_next_day`, a verified flood report tomorrow, predicted from data known today.
+- **Inputs:** ERA5 and satellite (NASA IMERG, CHIRPS) rainfall, catchment rainfall, river flow, weather, terrain, season and recent flood history. Satellite rain for day *t* ends at 08:00 local time on day *t*, so there is no look-ahead.
 - **Validation:** leave-one-year-block-out cross-validation (2010–17, 2018–21, 2022, 2023, 2024). Hyperparameters (by PR-AUC) and alarm thresholds (max F1, one per coast) are chosen by an inner CV on the training years only.
-- **Backtests:** the two backtest windows are never used for training. Final models are refit on all other years and replayed on them.
+- **Backtests:** the Dec 2014 and Dec 2021 windows are never used for training.
 - **Baselines:** a 7-day rainfall percentile threshold and a district-by-month flood climatology.
-- **Class imbalance:** handled with class weights plus label-confidence sample weights, with no oversampling.
+- **Class imbalance:** class weights plus label-confidence sample weights, with no oversampling.
+- **Significance:** cluster bootstrap over district-years (2,000 resamples), plus McNemar's test.
 
-## Results (flood class)
+## Results (flood class, November 2026 model)
 
-**RQ2: ML vs baselines (year-block CV, F1)**
+**RQ2: ML vs baselines (year-block CV, east coast; 95% bootstrap ranges)**
 
-| Model | East coast | West coast |
+| Model | F1 | PR-AUC |
 |---|---|---|
-| XGBoost | **0.55** (P 0.59, R 0.51, PR-AUC 0.58) | 0.02 |
-| Random Forest | 0.44 | 0.02 |
-| Rain threshold | 0.48 | 0.05 |
-| Climatology | 0.14 | 0.01 |
+| XGBoost | 0.54 (0.45–0.61) | **0.63** (0.52–0.72) |
+| Random Forest | 0.54 | 0.50 |
+| Rainfall rule | 0.48 (0.40–0.54) | 0.52 |
+| Seasonal average | 0.14 | 0.04 |
 
-XGBoost beats both baselines on the east coast. On the west coast, no method works well. There are only 32 flood days to learn from, and daily reanalysis rain misses short cloudbursts.
+- XGBoost ranks flood days **significantly better** than the rainfall rule (PR-AUC p = 0.006; McNemar p = 0.03).
+- At the chosen alarm threshold, its F1 gain (+0.06) is borderline (p = 0.07).
+- On the west coast all methods score under 0.04 F1, with no significant differences. There are only 51 training flood days, and daily data misses short cloudbursts.
 
 **RQ3: Evaluation scheme matters**
 
 | XGBoost evaluated by | F1 |
 |---|---|
-| Random 80/20 split | 0.75 |
-| Year-block CV | 0.39 |
-| Backtest Dec 2014, east coast | 0.73 (precision 0.97, recall 0.59; 9 of 10 district-events detected) |
-| Backtest Dec 2021, west coast | 0.37 (recall 0.32; 3 of 5 district-events detected; all baselines 0) |
+| Random 80/20 split | 0.90 |
+| Year-block CV (all districts) | 0.30 |
+| Backtest Dec 2014, east coast | 0.79 (precision 0.93, recall 0.68; 9 of 10 districts) |
+| Backtest Dec 2021, west coast | 0.34 (4 of 7 districts; Random Forest 0.58, 7 of 7) |
 | Train east → test west | 0.00 |
 
-Three findings support H3:
-- A random split doubles the apparent skill, because days from the same flood land in both the training and test sets.
-- The two disasters behave differently. In both, the ML models raised alarms only after the first reported flood day, never before it.
-- A model trained on one coast does not transfer to the other.
+- A random split hugely overstates skill.
+- West-coast backtest scores swing between feature sets (0.34–0.69), so treat them as uncertain.
+- Random split 0.90 vs unseen years 0.30: the gap is the clearest evidence for H3.
+- About **40% of east-coast floods** get an alarm about 2 days before the first reported flood day. Training on "flood within 3 days" did not improve this.
 
-**RQ1: Key features.** Measured by permutation importance on unseen years, the most important features are:
-- the northeast-monsoon season flag
-- 3-day maximum river discharge
-- antecedent precipitation index
-- 7-day catchment rainfall
-- 7-day district rainfall
+**RQ1: Key features.** The most important feature is **satellite soil wetness** (IMERG antecedent rainfall), followed by 30-day rain, 3-day satellite rain, wind, upstream catchment rain and peak river flow. In the ablation:
+- Adding satellite rainfall raised east-coast PR-AUC from 0.54 to 0.62.
+- Population density and distance to river did not help.
 
-This supports H1 for rainfall accumulation. Terrain features add little, because they are fixed per district.
+**Reliability.** The raw probabilities are overconfident, so the maps show an isotonic-calibrated "chance of flood". On the east coast this lifts the Brier skill score above zero.
 
 ## Dashboard pages
 
@@ -121,9 +127,10 @@ Population density (DOSM), district area and distance to river were added to the
 
 ## Limitations
 
-- Rainfall is reanalysis data, which gives 10–30% of gauge-measured extremes.
+- Even satellite rainfall underestimates storm peaks compared with gauges. ClimateSERV's IMERG ends on 1 Jun 2024, so later days use CHIRPS.
 - Discharge is modelled river flow, not JPS water level.
-- Labels come from news reports, which are sparse before 2017.
-- The west coast has few flood examples.
+- Labels come from news and official reports, which are sparse before 2017. Unconfirmed suspected periods are excluded, not labelled "no flood".
+- The west coast has few flood examples (51 training days), so its scores are uncertain.
+- The live page uses forecast rain in place of satellite rain, and recent flood history is set to zero.
 
 The dashboard is a research prototype, not an official warning system.

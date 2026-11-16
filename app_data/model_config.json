@@ -12,6 +12,12 @@
     "rain_max_1h_mm",
     "rain_max_3h_mm",
     "rain_max_3h_7d_mm",
+    "rain_imerg_mm",
+    "imerg_3d_mm",
+    "imerg_7d_mm",
+    "imerg_max_7d_mm",
+    "imerg_api_k090",
+    "rain_chirps_mm",
     "catch_rain_mm",
     "catch_rain_lag1_mm",
     "catch_rain_3d_mm",
@@ -60,6 +66,14 @@
       "rain_max_1h_mm",
       "rain_max_3h_mm",
       "rain_max_3h_7d_mm"
+    ],
+    "Satellite rainfall": [
+      "rain_imerg_mm",
+      "imerg_3d_mm",
+      "imerg_7d_mm",
+      "imerg_max_7d_mm",
+      "imerg_api_k090",
+      "rain_chirps_mm"
     ],
     "Catchment rainfall": [
       "catch_rain_mm",
@@ -112,26 +126,30 @@
       "min_samples_leaf": 15
     },
     "xgboost": {
-      "max_depth": 3,
+      "max_depth": 5,
       "scale_pos_weight": 10
     }
   },
   "thresholds": {
     "rain_threshold": {
       "east_coast": 0.9934743474347435,
-      "west_coast": 1.0
+      "west_coast": 0.9934117647058823
     },
     "climatology": {
       "east_coast": 0.05128205128205128,
-      "west_coast": 0.00558659217877095
+      "west_coast": 0.010752688172043012
     },
     "random_forest": {
-      "east_coast": 0.6397614555853216,
-      "west_coast": 0.11558980326605356
+      "east_coast": 0.5036339257782348,
+      "west_coast": 0.06327735789495999
     },
     "xgboost": {
-      "east_coast": 0.7815092206001282,
-      "west_coast": 0.04441581293940544
+      "east_coast": 0.721593976020813,
+      "west_coast": 0.014655981212854385
     }
+  },
+  "early_warning_thresholds": {
+    "east_coast": 0.7181732654571533,
+    "west_coast": 0.0054926518350839615
   }
 }

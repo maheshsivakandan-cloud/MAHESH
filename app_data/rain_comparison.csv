@@ -1,0 +1,9 @@
+storm,source,mm
+"Kuala Krai, 21-23 Dec 2014 (3 days)",ERA5 (model inputs),160.3
+"Kuala Krai, 21-23 Dec 2014 (3 days)",CHIRPS (satellite + gauges),172.043
+"Kuala Krai, 21-23 Dec 2014 (3 days)",IMERG (satellite),193.495
+"Kuala Krai, 21-23 Dec 2014 (3 days)",Rain gauge (reported),1295.0
+"Klang, Dec 2021 wettest day",ERA5 (model inputs),97.0
+"Klang, Dec 2021 wettest day",CHIRPS (satellite + gauges),71.881
+"Klang, Dec 2021 wettest day",IMERG (satellite),128.933
+"Klang, Dec 2021 wettest day",Rain gauge (reported),316.0

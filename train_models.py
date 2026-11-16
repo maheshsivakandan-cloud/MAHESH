@@ -46,6 +46,10 @@ FEATURE_GROUPS = {
     "District rainfall": ["rain_mm", "rain_lag1_mm", "rain_3d_mm", "rain_7d_mm", "rain_14d_mm", "rain_30d_mm",
                           "rain_max_7d_mm", "api_k090", "rain_pct_rank"],
     "Rain intensity": ["rain_max_1h_mm", "rain_max_3h_mm", "rain_max_3h_7d_mm"],
+    # NASA IMERG / CHIRPS satellite rainfall (add_satellite_rain.py): added after the Nov 2026 ablation showed
+    # east-coast PR-AUC 0.53 -> 0.60 with no look-ahead (local day t uses the UTC day ending 08:00 on day t)
+    "Satellite rainfall": ["rain_imerg_mm", "imerg_3d_mm", "imerg_7d_mm", "imerg_max_7d_mm", "imerg_api_k090",
+                           "rain_chirps_mm"],
     "Catchment rainfall": ["catch_rain_mm", "catch_rain_lag1_mm", "catch_rain_3d_mm", "catch_rain_7d_mm",
                            "catch_rain_14d_mm", "catch_rain_30d_mm", "catch_api_k090"],
     "River discharge": ["discharge_m3s", "discharge_lag1_m3s", "discharge_change_1d", "discharge_max_3d_m3s",
@@ -185,7 +189,12 @@ def main():
     d = pd.read_csv(DATA, parse_dates=["date"], low_memory=False, dtype={"ref_station_id": str, "candidate_id": str})
     d["is_east"] = (d.region == "east_coast").astype(int)
     d[FEATURES] = d[FEATURES].fillna(0)
-    d[EXTRA_GROUPS["Exposure & urbanisation"]] = d[EXTRA_GROUPS["Exposure & urbanisation"]].fillna(0)                       # only first-day lags are missing
+    for g in list(EXTRA_GROUPS):                              # only first-day lags are missing
+        if all(c in d for c in EXTRA_GROUPS[g]):
+            d[EXTRA_GROUPS[g]] = d[EXTRA_GROUPS[g]].fillna(0)
+        else:                                                 # e.g. satellite rain not downloaded yet
+            print(f"  (skipping '{g}': columns not in the dataset)")
+            EXTRA_GROUPS.pop(g)
     use = d.use_for_training == 1
     tr = d[(d.split == "train_pool") & use].reset_index(drop=True)
     X, y, w, u, f = tr[FEATURES], tr[TARGET].astype(int).values, tr.sample_weight.values, tr.unit_id.values, tr.cv_fold.values

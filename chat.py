@@ -114,7 +114,8 @@ def build_context(pred, t, cfg, live=None, labels=None):
              "Scope: 17 districts, daily, 2010-01-01 to 2024-12-31 (93,143 district-days). Target: a verified flood "
              "report in the district on the next day. Features: rainfall (ERA5 reanalysis), upstream catchment rain, "
              "river flow (GloFAS), temperature, humidity, wind, terrain, season and recent flood history. Labels: "
-             "731 verified flood days from 49 events, each with a cited news or official source.",
+             f"{int(pred.flood.sum())} verified flood days from {t['flood_events'].event_id.nunique()} events, each "
+             "with a cited news or official source.",
              "Testing: each block of years (2010-17, 2018-21, 2022, 2023, 2024) was predicted by a model trained "
              "without it; the Dec 2014 Kelantan and Dec 2021 Klang Valley floods were held out entirely.",
              "Limits: reanalysis rain underestimates extreme storms (10-30% of gauge totals in Dec 2014 and Dec 2021); "
@@ -168,6 +169,29 @@ def build_context(pred, t, cfg, live=None, labels=None):
     lines.append("- Most important inputs, in order: " + ", ".join((labels or {}).get(f, f.replace("_", " "))
                                                                   for f in imp.feature))
     lines.append("- Population density and distance to river were tested and left out (they did not help).")
+
+    sig = t.get("significance")
+    if sig is not None and not sig.empty:
+        lines += ["", "STATISTICAL TESTS (95% bootstrap ranges over district-years, east coast):"]
+        for _, r in sig[sig.region == "east_coast"].iterrows():
+            extra = (f"; XGBoost minus this F1 {r.xgb_minus_model_f1:+.2f} (range {r.diff_lo:+.2f} to {r.diff_hi:+.2f}, "
+                     f"one-sided p {r.p_value_f1:.3f})" if r.model != "xgboost" else "")
+            lines.append(f"- {names[r.model]}: F1 {r.f1:.2f} (range {r.f1_lo:.2f}-{r.f1_hi:.2f}){extra}")
+        lines.append("- So XGBoost is significantly better than Random Forest and the seasonal average; its gain over "
+                     "the rainfall rule is borderline. On the west coast no method differs significantly.")
+        lines.append("- Calibration: raw probabilities are overconfident; isotonic calibration (fitted on out-of-fold "
+                     "predictions) is used for the 'chance of flood' shown on the maps.")
+    ew = t.get("early_warning")
+    if ew is not None and not ew.empty:
+        e = ew[(ew.scope.str.startswith("Training")) & (ew.region == "east_coast")]
+        for _, r in e.iterrows():
+            lines.append(f"- Early warning, {r.model}: {int(r.warned_before_onset)} of {int(r.events)} east-coast events "
+                         f"warned before the first reported flood day (about {r.mean_lead_days:.1f} days ahead).")
+    if "notes" in t["flood_events"]:
+        n = int(t["flood_events"].notes.fillna("").str.contains("Nov 2026 label review").sum())
+        if n:
+            lines.append(f"- Label review (Nov 2026): {n} west-coast district flood records added from dated news and "
+                         "official reports; unconfirmed suspected periods stay excluded from training.")
 
     if live is not None:
         today = live.attrs.get("today") if hasattr(live, "attrs") else None

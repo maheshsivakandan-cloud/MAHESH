@@ -22,11 +22,11 @@ TZ = "Asia/Kuala_Lumpur"
 PAST_DAYS, FORECAST_DAYS = 45, 3
 
 
-def _get(url, params, tries=3):
+def _get(url, params, tries=3, timeout=25):
     last = None
     for i in range(tries):
         try:
-            r = requests.get(url, params=params, timeout=25)
+            r = requests.get(url, params=params, timeout=timeout)
             js = r.json()
             if r.status_code == 200 and not (isinstance(js, dict) and js.get("error")):
                 return js if isinstance(js, list) else [js]

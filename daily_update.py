@@ -1,4 +1,4 @@
-"""
+﻿"""
 Daily data update, run by .github/workflows/daily-update.yml (twice a day) or by hand:
 
     python daily_update.py            # all three steps
@@ -92,7 +92,7 @@ def _points_request(url, points, params):
         chunk = points[i:i + 20]
         p = dict(params, latitude=",".join(f"{la:.3f}" for la, lo in chunk),
                  longitude=",".join(f"{lo:.3f}" for la, lo in chunk))
-        out += _get(url, p)
+        out += _get(url, p, tries=5, timeout=120)       # long ranges with hourly data can take a while
         time.sleep(1)
     return out
 
@@ -141,7 +141,8 @@ def fetch_flow(a, z):
     units = list(us.index)
     js = _get(FLOOD_URL, {"latitude": ",".join(f"{us.loc[u, 'discharge_cell_lat']:.2f}" for u in units),
                           "longitude": ",".join(f"{us.loc[u, 'discharge_cell_lon']:.2f}" for u in units),
-                          "daily": "river_discharge", "start_date": f"{a:%Y-%m-%d}", "end_date": f"{z:%Y-%m-%d}"})
+                          "daily": "river_discharge", "start_date": f"{a:%Y-%m-%d}", "end_date": f"{z:%Y-%m-%d}"},
+               tries=5, timeout=120)
     return pd.concat([pd.DataFrame({"date": pd.to_datetime(j["daily"]["time"]), "unit_id": u,
                                     "discharge_m3s": j["daily"]["river_discharge"]}) for u, j in zip(units, js)])
 
@@ -221,7 +222,7 @@ def _norm(s):
 
 
 def update_jkm():
-    html = requests.get(JKM_URL, headers=UA, timeout=30).text
+    html = requests.get(JKM_URL, headers=UA, timeout=20).text
     tables = [t for t in pd.read_html(io.StringIO(html)) if "DAERAH" in [str(c).upper() for c in t.columns]]
     if not tables:
         raise RuntimeError("JKM page layout changed: district table not found")

@@ -40,7 +40,7 @@ jobs:
           git config user.name "daily-update-bot"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add app_data/daily_raw_since_2025.csv app_data/daily_since_2025.csv \
-                  app_data/jkm_relief_centres.csv app_data/flood_news_candidates.csv \
+                  app_data/jps_river_status.csv app_data/flood_news_candidates.csv \
                   app_data/daily_update_status.json 2>/dev/null || true
           if git diff --cached --quiet; then
             echo "No changes"

@@ -44,6 +44,7 @@ ERA5_LAG_DAYS = 6
 UA = {"User-Agent": "Mozilla/5.0 (flood-research-dashboard)"}
 RAW_FILE, DAILY_FILE = APP / "daily_raw_since_2025.csv", APP / "daily_since_2025.csv"
 JKM_FILE, NEWS_FILE = APP / "jkm_relief_centres.csv", APP / "flood_news_candidates.csv"
+JPS_FILE = APP / "jps_river_status.csv"
 JKM_URL = "https://infobencanajkmv2.jkm.gov.my/landing/index.php?b=0&a=0"
 
 DISTRICT_IDS = {"kota bharu": "K01", "kota baharu": "K01", "pasir mas": "K02", "tanah merah": "K03",
@@ -249,6 +250,30 @@ def update_jkm():
           f"({', '.join(hit.district) or 'none'}); JKM updated {snap.jkm_updated.iloc[0] if len(snap) else '?'}")
 
 
+# ============================================================================== 2b. JPS river levels
+def update_jps():
+    """Log official JPS river levels: one row per study district per run (stations reporting, how many at Alert or
+    above, the worst station), plus every station at Alert or above."""
+    import official
+    lv = official.river_levels()
+    sm = official.river_summary(lv)
+    us = unit_table()
+    now = pd.Timestamp.now(tz=TZ)
+    hi = lv[lv.status.isin(["Alert", "Warning", "Danger"])]
+    detail = hi.groupby("unit_id").apply(
+        lambda g: "; ".join(f"{r.station} {r.level_m:.2f} m ({r.status}, danger {r.danger_m:.2f} m)"
+                            for _, r in g.iterrows()), include_groups=False)
+    snap = sm.assign(date=f"{now:%Y-%m-%d}", checked_at=f"{now:%Y-%m-%d %H:%M}",
+                     district=sm.unit_id.map(us.district), stations_at_alert_or_above=sm.unit_id.map(detail).fillna(""))
+    cols = ["date", "checked_at", "unit_id", "district", "stations", "alert_or_above", "worst", "worst_station",
+            "worst_level_m", "worst_danger_m", "stations_at_alert_or_above"]
+    old = pd.read_csv(JPS_FILE) if JPS_FILE.exists() else pd.DataFrame(columns=cols)
+    pd.concat([old, snap[cols]], ignore_index=True).to_csv(JPS_FILE, index=False)
+    print(f"  JPS: {len(lv)} stations in the study districts; at Alert or above: "
+          + (", ".join(f"{us.district[r.unit_id]} ({r.worst})" for _, r in sm[sm.alert_or_above > 0].iterrows())
+             or "none"))
+
+
 # ============================================================================== 3. news candidates
 def match_district(title):
     t = re.sub(r"klang valley|lembah klang|greater kl", " ", title.lower())
@@ -304,12 +329,15 @@ def update_news(days=3):
 def main():
     args = sys.argv[1:]
     days = next((int(a) for a in args if a.isdigit()), 3)          # e.g. "news 30" looks back 30 days
-    steps = [a for a in args if not a.isdigit()] or ["jkm", "news", "weather"]
+    # jkm is not in the default list: the JKM site does not answer cloud servers (run "python daily_update.py jkm"
+    # from a Malaysian connection if needed)
+    steps = [a for a in args if not a.isdigit()] or ["jps", "news", "weather"]
     failed = []
     for s in steps:
         print(f"[{s}]", flush=True)
         try:
-            {"weather": update_weather, "jkm": update_jkm, "news": lambda: update_news(days)}[s]()
+            {"weather": update_weather, "jkm": update_jkm, "jps": update_jps,
+             "news": lambda: update_news(days)}[s]()
         except Exception as e:                  # one failing source must not stop the others
             print(f"  FAILED: {e}")
             failed.append(s)

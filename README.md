@@ -1,4 +1,4 @@
-# Predictive Flood Risk Analysis with Machine Learning in Malaysia
+﻿# Predictive Flood Risk Analysis with Machine Learning in Malaysia
 
 Final-year project: next-day flood prediction for 17 districts in the Kelantan, Terengganu, Klang and Langat basins (2010–2024). It uses Random Forest and XGBoost, compared with simple baselines and backtested on the Dec 2014 Kelantan and Dec 2021 Klang Valley floods.
 
@@ -139,14 +139,16 @@ redeploys by itself. You can also start it by hand from the repository's **Actio
 | Step | What it does | Output |
 |---|---|---|
 | weather | Rain, wind, temperature and humidity (ERA5, the training source) and GloFAS river flow for every district-day from 1 Jan 2025 to yesterday, scored by the final model. ERA5 arrives about 5 days late, so the last few days use the forecast model's analysis until ERA5 replaces them. | `daily_since_2025.csv`, `daily_raw_since_2025.csv` |
-| jkm | Flood relief centres (PPS) open now in each district, from the public InfoBencana JKM page | `jkm_relief_centres.csv` |
+| jps | Official river water levels from JPS Public Infobanjir for the ~135 stations in the study districts, with each district's worst level (Normal, Alert, Warning, Danger) | `jps_river_status.csv` |
 | news | Google News headlines that name a study district and describe a real flood (forecast and preparedness stories are filtered out). Marked unconfirmed. | `flood_news_candidates.csv` |
 
 - The model is **not retrained**. Its tested results stay fixed; 2025+ data is scored and shown, never used for
   training or for the metric tables.
 - On Nov–Dec 2024, where both exist, the new rain and river data match the training dataset exactly
   (`tests/test_daily.py`).
-- Flood days from 2025 come from the reviewed report list and from JKM relief centres in a study district.
+- Flood days from 2025 come from the reviewed report list. JPS river levels are shown and logged, but not counted as flood days.
+- The live dashboard also reads JPS river levels directly, every 15 minutes, so it never depends on the scheduled job or on any personal computer.
+- JKM InfoBencana (relief centres) does not answer cloud servers, so it is not used. `python daily_update.py jkm` still works from a Malaysian connection.
   News headlines are not counted until someone checks them and adds them to `recent_flood_reports.csv`.
 - The dashboard's **Past date** picker, the assistant's lookup tools and the Flood events page all use this data.
 

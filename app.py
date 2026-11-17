@@ -292,7 +292,7 @@ def load():
     pred["index"] = risk_index(pred.p, thr)
     pred["level"] = risk_level(pred.p, thr)
     pred["chance"] = calibrated(pred.p, pred.region, t["calibration_map"])
-    for n in ("jkm_relief_centres", "flood_news_candidates"):
+    for n in ("jps_river_status", "flood_news_candidates"):
         f = APP / f"{n}.csv"
         t[n] = pd.read_csv(f) if f.exists() else pd.DataFrame()
     f = APP / "daily_since_2025.csv"                 # written twice a day by daily_update.py (GitHub Action)
@@ -326,6 +326,17 @@ def met_warnings():
     """Active MetMalaysia warnings (data.gov.my); None if the service is unreachable."""
     try:
         return official.warnings()
+    except Exception:
+        return None
+
+
+@st.cache_data(ttl=900, show_spinner=False)
+def river_now():
+    """Live JPS Public Infobanjir river levels for the study districts (refreshed every 15 minutes); None if the
+    site is unreachable."""
+    try:
+        lv = official.river_levels()
+        return lv, official.river_summary(lv), pd.Timestamp.now(tz="Asia/Kuala_Lumpur").strftime("%d %b, %H:%M")
     except Exception:
         return None
 
@@ -421,6 +432,27 @@ def page_dashboard():
         elif warn is not None:
             st.markdown('<div class="small">MetMalaysia: no active warnings for the study states.</div>',
                         unsafe_allow_html=True)
+        rv = river_now()
+        if rv is not None:
+            lv, sm, when = rv
+            hi = lv[lv.status.isin(["Alert", "Warning", "Danger"])].copy()
+            if len(hi):
+                hi["rank"] = hi.status.map({"Alert": 1, "Warning": 2, "Danger": 3})
+                hi = hi.sort_values(["rank", "to_danger_m"], ascending=[False, True])
+                dmap = PRED.drop_duplicates("unit_id").set_index("unit_id").district
+                worst = hi.status.iloc[0]
+                with st.expander(f"JPS river levels: {len(hi)} station{'s' * (len(hi) > 1)} at Alert or above "
+                                 f"(highest: {worst}) · {when}", expanded=worst == "Danger"):
+                    st.dataframe(hi.assign(District=hi.unit_id.map(dmap), Updated=hi.updated.dt.strftime("%d %b %H:%M"))
+                                 [["District", "station", "status", "level_m", "danger_m", "Updated"]]
+                                 .rename(columns={"station": "Station", "status": "Level", "level_m": "Water level (m)",
+                                                  "danger_m": "Danger level (m)"}),
+                                 hide_index=True, width="stretch")
+                    st.caption("Official water levels from JPS Public Infobanjir (publicinfobanjir.water.gov.my), "
+                               "checked every 15 minutes. Levels use JPS thresholds, separate from the model's risk.")
+            else:
+                st.markdown(f'<div class="small">JPS river levels: all {int(sm.stations.sum())} reporting stations in '
+                            f'the study districts are Normal ({when}).</div>', unsafe_allow_html=True)
         st.write("")
 
     left, right = st.columns([7, 5], gap="medium")
@@ -444,6 +476,19 @@ def page_dashboard():
                                 for _, r in fc.head(7).iterrows())
                 st.markdown(f'<div class="section" style="font-size:.95rem">MetMalaysia forecast, {dn}</div>'
                             f'<div class="fc-grid">{tiles}</div>', unsafe_allow_html=True)
+            rv = river_now()
+            if rv is not None:
+                u = cur.loc[cur.district == dn, "unit_id"].iloc[0]
+                s_ = rv[0][rv[0].unit_id == u].sort_values("to_danger_m")
+                if len(s_):
+                    with st.expander(f"JPS river stations in {dn} ({len(s_)})"):
+                        st.dataframe(s_.assign(Updated=s_.updated.dt.strftime("%d %b %H:%M"))
+                                     [["station", "river", "status", "level_m", "alert_m", "warning_m", "danger_m",
+                                       "Updated"]]
+                                     .rename(columns={"station": "Station", "river": "River", "status": "Level",
+                                                      "level_m": "Now (m)", "alert_m": "Alert", "warning_m": "Warning",
+                                                      "danger_m": "Danger"}),
+                                     hide_index=True, width="stretch")
         s = hist[(hist.district == dn) & hist.date.between(base - pd.Timedelta(days=60), base + pd.Timedelta(days=2))]
         a, b = st.columns(2, gap="medium")
         with a:
@@ -555,25 +600,25 @@ def page_events():
                          hide_index=True, width="stretch",
                          column_config={"Link": st.column_config.LinkColumn("Link", display_text="Open")})
 
-    jkm, news = T.get("jkm_relief_centres"), T.get("flood_news_candidates")
-    if (jkm is not None and len(jkm)) or (news is not None and len(news)):
+    jps, news = T.get("jps_river_status"), T.get("flood_news_candidates")
+    if (jps is not None and len(jps)) or (news is not None and len(news)):
         st.write("")
         a, b = st.columns(2, gap="medium")
-        with a, card("jkm"):
-            section("Flood relief centres (JKM)", "Official InfoBencana JKM figures, checked twice a day. "
-                                                  "Study districts only.")
-            j = jkm[jkm.unit_id.notna() & jkm.disaster.str.lower().str.contains("banjir")] if len(jkm) else jkm
-            if len(jkm):
-                st.markdown(f'<div class="small">Last checked {jkm.checked_at.max()} MYT.</div>',
-                            unsafe_allow_html=True)
+        with a, card("jps"):
+            section("High river levels (JPS)", "Study districts where a JPS station reached Alert or above, "
+                                               "logged twice a day from JPS Public Infobanjir.")
+            j = jps[jps.alert_or_above > 0] if len(jps) else jps
+            if len(jps):
+                st.markdown(f'<div class="small">Logging since {jps.date.min()}; last check {jps.checked_at.max()} '
+                            'MYT.</div>', unsafe_allow_html=True)
             if len(j):
-                st.dataframe(j.sort_values("date", ascending=False)[["date", "district", "state", "relief_centres",
-                                                                     "evacuees"]]
-                             .rename(columns={"date": "Date", "district": "District", "state": "State",
-                                              "relief_centres": "Centres open", "evacuees": "Evacuees"}),
+                st.dataframe(j.sort_values("checked_at", ascending=False)
+                             [["checked_at", "district", "worst", "stations_at_alert_or_above"]]
+                             .rename(columns={"checked_at": "Checked", "district": "District", "worst": "Highest level",
+                                              "stations_at_alert_or_above": "Stations"}),
                              hide_index=True, width="stretch", height=260)
             else:
-                st.markdown("No flood relief centres open in the 17 study districts since logging began.")
+                st.markdown("No station in the study districts has reached Alert since logging began.")
         with b, card("news"):
             section("Flood news to review", "Collected automatically from news headlines. Unconfirmed until "
                                             "checked and added to the list above.")
@@ -972,7 +1017,7 @@ period, so it shows what the model would have predicted without knowing the outc
 @st.dialog("Flood assistant", width="large")
 def chat_dialog():
     f, _ = live_outlook()
-    official_info = {"warnings": met_warnings(), "forecasts": met_forecasts_all()}
+    official_info = {"warnings": met_warnings(), "forecasts": met_forecasts_all(), "rivers": river_now()}
     chat.render(PRED, T, CFG, f, FEATURE_LABEL, official_info, hist=HIST)
 
 

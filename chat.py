@@ -38,8 +38,8 @@ Rules:
 - The model was trained and tested on 2010-2024. From 1 Jan 2025 to yesterday there is DAILY DATA (observed rain,
   river flow and the same model's risk, updated twice a day), available through district_daily and risk_on_date.
 - For floods in 2025 and 2026 (including 'this month', 'recently' or 'now'), use, in this order: RECENT FLOOD
-  REPORTS (reviewed, with sources; or the recent_flood_reports tool), JKM FLOOD RELIEF CENTRES (official), then
-  UNCONFIRMED FLOOD NEWS (say it is unconfirmed). Give the date, district and source. If nothing matches, say no
+  REPORTS (reviewed, with sources; or the recent_flood_reports tool), then UNCONFIRMED FLOOD NEWS (say it is
+  unconfirmed). For river conditions now, use JPS RIVER LEVELS NOW (official water levels). Give the date, district and source. If nothing matches, say no
   flood report was found for that district and period in the project's lists (not that no flood happened), then
   add the LIVE OUTLOOK, MetMalaysia warnings and forecast. None of the 2025-26 data was used to train the model.
 - Always use the TODAY line for dates; never assume the current date is in 2024.
@@ -251,20 +251,22 @@ def build_context(pred, t, cfg, live=None, labels=None, official_info=None):
         for d, g in w.groupby("district"):
             lines.append(f"- {d}: {g.rain_mm.sum():.0f} mm, risk up to {g['index'].max():.0f}, "
                          f"{int(g.flood.sum())} flood day(s)")
-    jkm = t.get("jkm_relief_centres")
-    if jkm is not None and not jkm.empty:
-        j = jkm[jkm.unit_id.notna() & jkm.disaster.str.lower().str.contains("banjir")]
-        latest = pd.to_datetime(jkm.date).max()
-        now_ = j[pd.to_datetime(j.date) == latest]
-        lines += ["", f"JKM FLOOD RELIEF CENTRES (official, InfoBencana JKM, logged twice a day; latest check "
-                      f"{jkm.checked_at.max()}):"]
-        lines.append("- Open now in study districts: " + ("; ".join(
-            f"{r.district} ({r.state}) {int(r.relief_centres)} centres, {int(r.evacuees)} evacuees"
-            for _, r in now_.iterrows()) or "none") + ".")
-        past = j[pd.to_datetime(j.date) < latest].groupby("district").date.agg(["min", "max", "count"])
-        for d, r in past.iterrows():
-            lines.append(f"- Earlier: {d} had open flood relief centres on {r['count']} logged day(s), "
-                         f"{r['min']} to {r['max']}.")
+    names_by_id = pred.drop_duplicates("unit_id").set_index("unit_id").district
+    rv = (official_info or {}).get("rivers")
+    if rv is not None:
+        lv, sm, when = rv
+        lines += ["", f"JPS RIVER LEVELS NOW (official, JPS Public Infobanjir, checked {when}; levels use JPS "
+                      "thresholds Normal/Alert/Warning/Danger and are separate from the model's risk index):"]
+        for _, r in sm.iterrows():
+            lines.append(f"- {names_by_id.get(r.unit_id, r.unit_id)}: {int(r.stations)} stations, "
+                         f"{int(r.alert_or_above)} at Alert or above, highest {r.worst} "
+                         f"({r.worst_station} {r.worst_level_m:.2f} m, danger level {r.worst_danger_m:.2f} m)")
+    jps = t.get("jps_river_status")
+    if jps is not None and not jps.empty:
+        h = jps[jps.alert_or_above > 0]
+        lines += ["", f"JPS HIGH RIVER LEVEL LOG (twice a day since {jps.date.min()}; Alert or above only):"]
+        lines += [f"- {r.checked_at} {r.district}: {r.worst}; {r.stations_at_alert_or_above}"
+                  for _, r in h.sort_values("checked_at", ascending=False).head(30).iterrows()] or ["- none logged"]
     news = t.get("flood_news_candidates")
     if news is not None and not news.empty:
         recent_n = news[pd.to_datetime(news.published) >= pd.Timestamp.now() - pd.Timedelta(days=21)]

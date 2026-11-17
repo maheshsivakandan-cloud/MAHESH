@@ -88,5 +88,58 @@ def forecast(district):
     return f[f.date >= today].reset_index(drop=True)
 
 
+JPS_URL = "https://publicinfobanjir.water.gov.my/aras-air/data-paras-air/aras-air-data/"
+JPS_STATES = ("KEL", "TRG", "SEL", "WLH")
+# JPS district name -> study district id (stations in other districts are dropped)
+JPS_DISTRICTS = {"kota bharu": "K01", "pasir mas": "K02", "tanah merah": "K03", "machang": "K04", "kuala krai": "K05",
+                 "gua musang": "K06", "kuala terengganu": "T01", "hulu terengganu": "T02", "dungun": "T03",
+                 "besut": "T04", "klang": "W01", "petaling": "W02", "kuala lumpur": "W03", "gombak (wpkl)": "W03",
+                 "gombak": "W04", "hulu langat": "L01", "sepang": "L02", "kuala langat": "L03"}
+RIVER_LEVELS = ["Normal", "Alert", "Warning", "Danger"]
+
+
+def river_levels(max_age_hours=24):
+    """Current JPS Public Infobanjir river water levels for stations in the 17 study districts, with each station's
+    official Normal / Alert / Warning / Danger thresholds. Stations with no reading in the last day, or a reading of
+    0, are kept but marked 'No recent data'."""
+    import io
+    frames = []
+    for s in JPS_STATES:
+        html = requests.get(JPS_URL, params={"state": s, "district": "ALL", "station": "ALL", "lang": "en"},
+                            headers={"User-Agent": "Mozilla/5.0 (flood-research-dashboard)"}, timeout=30).text
+        t = pd.read_html(io.StringIO(html))[0]
+        t.columns = ["no", "station_id", "station", "jps_district", "basin", "river", "updated", "level_m",
+                     "normal_m", "alert_m", "warning_m", "danger_m"]
+        frames.append(t.assign(state_code=s))
+    t = pd.concat(frames, ignore_index=True)
+    t["unit_id"] = t.jps_district.astype(str).str.strip().str.lower().map(JPS_DISTRICTS)
+    t = t[t.unit_id.notna()].copy()
+    for c in ("level_m", "normal_m", "alert_m", "warning_m", "danger_m"):
+        t[c] = pd.to_numeric(t[c], errors="coerce")
+    t["updated"] = pd.to_datetime(t.updated, dayfirst=True, errors="coerce")
+    now = pd.Timestamp.now(tz="Asia/Kuala_Lumpur").tz_localize(None)
+    ok = t.level_m.gt(0) & t.updated.notna() & (now - t.updated <= pd.Timedelta(hours=max_age_hours))
+    status = pd.Series("Normal", index=t.index)
+    for name, col in (("Alert", "alert_m"), ("Warning", "warning_m"), ("Danger", "danger_m")):
+        status[t.level_m >= t[col]] = name
+    t["status"] = status.where(ok, "No recent data")
+    t["to_danger_m"] = (t.danger_m - t.level_m).where(ok).round(2)
+    return t.drop(columns=["no"]).reset_index(drop=True)
+
+
+def river_summary(levels):
+    """One row per study district: stations reporting, how many are at Alert or above, and the worst level."""
+    rank = {s: i for i, s in enumerate(RIVER_LEVELS)}
+    ok = levels[levels.status != "No recent data"]
+    g = ok.groupby("unit_id")
+    out = pd.DataFrame({"stations": g.size(), "alert_or_above": g.status.apply(lambda s: int((s != "Normal").sum())),
+                        "worst": g.status.apply(lambda s: max(s, key=rank.get))})
+    top = ok.assign(r=ok.status.map(rank)).sort_values(["r", "to_danger_m"], ascending=[False, True]) \
+        .drop_duplicates("unit_id").set_index("unit_id")
+    out["worst_station"] = top.station
+    out["worst_level_m"], out["worst_danger_m"] = top.level_m, top.danger_m
+    return out.reset_index()
+
+
 WHEN = {"sepanjang hari": "all day", "petang dan malam": "afternoon and night", "pagi dan petang": "morning and afternoon",
         "pagi": "morning", "petang": "afternoon", "malam": "night", "tiada": "", "pagi dan malam": "morning and night"}

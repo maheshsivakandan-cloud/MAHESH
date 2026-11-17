@@ -1,0 +1,17 @@
+date,checked_at,unit_id,district,stations,alert_or_above,worst,worst_station,worst_level_m,worst_danger_m,stations_at_alert_or_above
+2026-11-17,2026-11-17 16:19,K01,Kota Bharu,3,0,Normal,Sg. Kelantan di Kuala Besar (F1),0.8,1.85,
+2026-11-17,2026-11-17 16:19,K02,Pasir Mas,4,0,Normal,Sg. Golok di Rantau Panjang (F1),5.32,9.0,
+2026-11-17,2026-11-17 16:19,K03,Tanah Merah,3,0,Normal,Sg. Golok di Kg. Jenob (F1),19.19,23.5,
+2026-11-17,2026-11-17 16:19,K05,Kuala Krai,7,0,Normal,Sg. Nal di Kg. Sungai Nal (F1),18.22,25.0,
+2026-11-17,2026-11-17 16:19,K06,Gua Musang,7,0,Normal,Sg. Galas di Kg. Lembaga (F1),82.96,87.9,
+2026-11-17,2026-11-17 16:19,L01,Hulu Langat (Kajang),14,0,Normal,Sg. Langat di TNB Pangsun,132.52,133.9,
+2026-11-17,2026-11-17 16:19,L02,Sepang,6,0,Normal,Sg. Labu di Kg. Salak Tinggi,7.71,9.2,
+2026-11-17,2026-11-17 16:19,L03,Kuala Langat (Banting),4,0,Normal,Sg. Langat di Bukit Changgang,2.46,4.2,
+2026-11-17,2026-11-17 16:19,T01,Kuala Terengganu,3,0,Normal,Sg. Terengganu di Drawbridge (F1),0.01,1.8,
+2026-11-17,2026-11-17 16:19,T02,Hulu Terengganu,10,0,Normal,Sg. Peneh di Kg. Felda Mengkawang (F1),36.17,38.5,
+2026-11-17,2026-11-17 16:19,T03,Dungun,5,0,Normal,Sg Dungun di Pasir Raja (F2),36.02,38.7,
+2026-11-17,2026-11-17 16:19,T04,Besut,4,0,Normal,Sg. Besut di Jambatan Keruak,32.25,35.0,
+2026-11-17,2026-11-17 16:19,W01,Klang,8,2,Danger,Sg. Rasau di Taman Desa Kemuning,3.3,3.0,"Sg. Rasau di Taman Desa Kemuning 3.30 m (Danger, danger 3.00 m); Sg. Rasau di Tugu Keris 3.80 m (Warning, danger 3.90 m)"
+2026-11-17,2026-11-17 16:19,W02,Petaling (Shah Alam),8,1,Warning,Sg. Damansara di Kg. Melayu Subang,16.92,17.4,"Sg. Damansara di Kg. Melayu Subang 16.92 m (Warning, danger 17.40 m)"
+2026-11-17,2026-11-17 16:19,W03,Kuala Lumpur,38,4,Alert,Sg. Keroh di Taman Cuepacs (F2),39.09,40.0,"Sg. Gombak di Kg. Padang Balang (F2) 40.24 m (Alert, danger 41.24 m); Sg. Toba di Segambut Dalam (F2) 45.50 m (Alert, danger 47.10 m); Sg. Toba di Segambut Bahagia TNB (F2) 41.31 m (Alert, danger 42.80 m); Sg. Keroh di Taman Cuepacs (F2) 39.09 m (Alert, danger 40.00 m)"
+2026-11-17,2026-11-17 16:19,W04,Gombak,7,0,Normal,Sg. Gombak di Batu 10,75.33,77.3,

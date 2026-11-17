@@ -35,9 +35,11 @@ Rules:
 - Use the tools for any question about a specific date, period or district-day value.
 - When you quote rainfall amounts for a major flood, add one short note that the dataset's rainfall (reanalysis and
   satellite averages over the district) is lower than what rain gauges recorded at the storm centre.
-- Verified flood records and daily data cover 1 Jan 2010 to 31 Dec 2024 only. For anything after 2024 (including
-  'this month', 'recently' or 'now'), say plainly that this project has no verified flood records for that period,
-  then give what IS available: the LIVE OUTLOOK, the MetMalaysia warnings and the MetMalaysia forecast below.
+- The model's daily data and training flood records cover 1 Jan 2010 to 31 Dec 2024. For 2025 and 2026 (including
+  'this month', 'recently' or 'now'), use RECENT FLOOD REPORTS 2025-2026 below (or the recent_flood_reports tool):
+  give the date, district and source. These are dated news reports collected for the dashboard; they were not used
+  to train the model. If no report matches, say no flood report was found for that district and period in the
+  project's list (not that no flood happened), then add the LIVE OUTLOOK, MetMalaysia warnings and forecast.
 - Always use the TODAY line for dates; never assume the current date is in 2024.
 - Risk index: 0-100, where 50 is the model's alarm point. Normal under 25, Alert 25-50, Warning 50-75, Danger 75+.
   These are model levels, not official JPS river levels.
@@ -224,6 +226,17 @@ def build_context(pred, t, cfg, live=None, labels=None, official_info=None):
             lines.append(f"- Label review (Nov 2026): {n} west-coast district flood records added from dated news and "
                          "official reports; unconfirmed suspected periods stay excluded from training.")
 
+    rec = t.get("recent_flood_reports")
+    if rec is not None and not rec.empty:
+        lines += ["", "RECENT FLOOD REPORTS 2025-2026 (dated news and official reports, newest first; not used to "
+                      "train the model; days between listed report dates are not confirmed):"]
+        for _, r in rec.sort_values(["start_date", "district"], ascending=[False, True]).iterrows():
+            dates = str(r.report_dates).replace(";", ", ")
+            lines.append(f"- {r.district}: reported flooded on {dates} ({r.notes}). Source: {r.source}")
+        last = pd.to_datetime(rec.end_date).max()
+        lines.append(f"- Reports collected up to {last:%d %b %Y}. Districts with no 2025-2026 report in this list: "
+                     + (", ".join(sorted(set(pred.district) - set(rec.district))) or "none") + ".")
+
     if official_info:
         warn, fc = official_info.get("warnings"), official_info.get("forecasts") or {}
         lines += ["", "METMALAYSIA WARNINGS NOW (official, data.gov.my):"]
@@ -254,7 +267,7 @@ def build_context(pred, t, cfg, live=None, labels=None, official_info=None):
 
 
 # ------------------------------------------------------------------------------ lookup tools
-def make_tools(pred, events):
+def make_tools(pred, events, recent=None):
     names = sorted(pred.district.unique())
 
     def _district(name):
@@ -308,7 +321,28 @@ def make_tools(pred, events):
         return {"records": [{"event": r.event_id, "district": r.district, "from": r.start_date, "to": r.end_date,
                              "source": str(r.source)[:120]} for _, r in e.head(60).iterrows()]}
 
-    return [district_daily, risk_on_date, flood_records]
+    def recent_flood_reports(district: str = "", year: int = 0, month: int = 0) -> dict:
+        """Flood reports for 2025 and 2026 (dated news and official reports, not used for model training),
+        optionally filtered by district name, year and month (1-12). Use 0 for all."""
+        e = recent if recent is not None else pd.DataFrame()
+        if e.empty:
+            return {"records": [], "note": "No 2025-2026 reports are loaded."}
+        if district:
+            d = _district(district)
+            if d is None:
+                return {"error": f"Unknown district. Choose one of: {', '.join(names)}"}
+            e = e[e.district == d]
+        if year or month:
+            def hit(r):
+                return any((not year or x.year == year) and (not month or x.month == month)
+                           for x in pd.to_datetime(str(r.report_dates).split(";")))
+            e = e[e.apply(hit, axis=1)] if len(e) else e
+        return {"records": [{"district": r.district, "report_dates": str(r.report_dates).replace(";", ", "),
+                             "what": r.notes, "source": str(r.source)[:160], "url": r.source_url}
+                            for _, r in e.iterrows()],
+                "note": "Not finding a report means none is in the project's list, not that no flood happened."}
+
+    return [district_daily, risk_on_date, flood_records, recent_flood_reports]
 
 
 # ------------------------------------------------------------------------------ Gemini call
@@ -477,7 +511,8 @@ def render(pred, t, cfg, live=None, labels=None, official_info=None):
                     try:
                         if "chat_context" not in ss:                # built once per visit
                             ss.chat_context = build_context(pred, t, cfg, live, labels, official_info)
-                        stream = ask_stream(question, ss.chat, ss.chat_context, make_tools(pred, t["flood_events"]))
+                        stream = ask_stream(question, ss.chat, ss.chat_context, make_tools(pred, t["flood_events"],
+                                                                                 t.get("recent_flood_reports")))
                         with st.spinner("Thinking…"):               # only until the first words arrive
                             first = next(stream, "")
                         if first:

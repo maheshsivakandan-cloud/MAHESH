@@ -282,7 +282,7 @@ def load():
          ("cv_metrics", "backtest_metrics", "backtest_events", "generalisation_metrics", "feature_importance",
           "flood_events", "unit_static")}
     for n in ("ablation_metrics", "significance", "calibration", "early_warning", "label_review", "calibration_map",
-              "rain_comparison", "feature_set_comparison", "feature_set_significance"):  # optional: later scripts
+              "rain_comparison", "feature_set_comparison", "feature_set_significance", "recent_flood_reports"):  # optional: later scripts
         f = APP / f"{n}.csv"
         t[n] = pd.read_csv(f) if f.exists() else pd.DataFrame()
     cfg = json.loads((APP / "model_config.json").read_text())
@@ -520,6 +520,22 @@ def page_events():
                      .rename(columns={"district": "District", "flood_days": "Flood days", "caught": "Caught",
                                       "days_alarmed": "Days flagged", "before": "Flagged before day 1"}),
                      hide_index=True, width="stretch")
+
+    rec = T.get("recent_flood_reports")
+    if rec is not None and not rec.empty:
+        st.write("")
+        with card("recent"):
+            section("Recent floods, 2025–2026",
+                    "Dated news and official reports for the study districts. Kept for reference only; "
+                    "the model was not trained on them.")
+            r = rec.sort_values("start_date", ascending=False).assign(
+                dates=lambda x: x.report_dates.astype(str).apply(
+                    lambda s: ", ".join(f"{pd.Timestamp(d):%d %b %Y}" for d in s.split(";"))))
+            st.dataframe(r[["dates", "district", "state", "notes", "source", "source_url"]]
+                         .rename(columns={"dates": "Reported flooded", "district": "District", "state": "State",
+                                          "notes": "Type", "source": "Report", "source_url": "Link"}),
+                         hide_index=True, width="stretch",
+                         column_config={"Link": st.column_config.LinkColumn("Link", display_text="Open")})
 
 
 def page_results():

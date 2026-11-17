@@ -121,6 +121,14 @@ and `gemini-3.5-flash`. Answers stream word by word.
 
 **Limits:** 30 questions per visitor session, short answers, and the last 10 messages are kept as context.
 
+## Recent floods, 2025–2026
+
+`app_data/recent_flood_reports.csv` lists 28 district flood reports (15 events, Apr 2025 to Nov 2026) for the study
+districts. Each row has its report dates, a news or official source and a link. It is shown on the Flood events page,
+and the assistant uses it for questions about 2025–26, including the `recent_flood_reports` lookup tool. These records
+are **not** used for training, so the model and its published results are unchanged. "No report" means none is in
+the list, not that no flood happened.
+
 ## Proposal variables tested but not used
 
 Population density (DOSM), district area and distance to river were added to the dataset, as the proposal planned. In the ablation (`results/ablation_metrics.csv`) they did not improve cross-validated skill. With only 17 districts, a fixed per-district value acts like a district ID. The final model therefore leaves them out.

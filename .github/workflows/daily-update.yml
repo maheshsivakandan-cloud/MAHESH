@@ -1,0 +1,51 @@
+# Updates the dashboard's 2025-onwards data twice a day (about 8:30 am and 8:30 pm Malaysia time):
+# observed rain, river flow and model risk; JKM flood relief centres; unconfirmed flood news.
+# Commits the changed CSVs in app_data/, which makes Streamlit Community Cloud redeploy the app.
+# Run it by hand from the repository's Actions tab ("Run workflow").
+name: Daily data update
+
+on:
+  schedule:
+    - cron: "30 0 * * *"     # 00:30 UTC = 08:30 MYT
+    - cron: "30 12 * * *"    # 12:30 UTC = 20:30 MYT
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install
+        run: pip install "pandas>=2.2" "numpy>=1.26" "xgboost>=2.1" "requests>=2.31" lxml
+
+      - name: Update data
+        run: python daily_update.py
+
+      - name: Commit changes
+        run: |
+          git config user.name "daily-update-bot"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add app_data/daily_raw_since_2025.csv app_data/daily_since_2025.csv \
+                  app_data/jkm_relief_centres.csv app_data/flood_news_candidates.csv \
+                  app_data/daily_update_status.json 2>/dev/null || true
+          if git diff --cached --quiet; then
+            echo "No changes"
+          else
+            git commit -m "Daily data update $(date -u +%Y-%m-%d)"
+            git pull --rebase
+            git push
+          fi

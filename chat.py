@@ -35,11 +35,13 @@ Rules:
 - Use the tools for any question about a specific date, period or district-day value.
 - When you quote rainfall amounts for a major flood, add one short note that the dataset's rainfall (reanalysis and
   satellite averages over the district) is lower than what rain gauges recorded at the storm centre.
-- The model's daily data and training flood records cover 1 Jan 2010 to 31 Dec 2024. For 2025 and 2026 (including
-  'this month', 'recently' or 'now'), use RECENT FLOOD REPORTS 2025-2026 below (or the recent_flood_reports tool):
-  give the date, district and source. These are dated news reports collected for the dashboard; they were not used
-  to train the model. If no report matches, say no flood report was found for that district and period in the
-  project's list (not that no flood happened), then add the LIVE OUTLOOK, MetMalaysia warnings and forecast.
+- The model was trained and tested on 2010-2024. From 1 Jan 2025 to yesterday there is DAILY DATA (observed rain,
+  river flow and the same model's risk, updated twice a day), available through district_daily and risk_on_date.
+- For floods in 2025 and 2026 (including 'this month', 'recently' or 'now'), use, in this order: RECENT FLOOD
+  REPORTS (reviewed, with sources; or the recent_flood_reports tool), JKM FLOOD RELIEF CENTRES (official), then
+  UNCONFIRMED FLOOD NEWS (say it is unconfirmed). Give the date, district and source. If nothing matches, say no
+  flood report was found for that district and period in the project's lists (not that no flood happened), then
+  add the LIVE OUTLOOK, MetMalaysia warnings and forecast. None of the 2025-26 data was used to train the model.
 - Always use the TODAY line for dates; never assume the current date is in 2024.
 - Risk index: 0-100, where 50 is the model's alarm point. Normal under 25, Alert 25-50, Warning 50-75, Danger 75+.
   These are model levels, not official JPS river levels.
@@ -237,6 +239,41 @@ def build_context(pred, t, cfg, live=None, labels=None, official_info=None):
         lines.append(f"- Reports collected up to {last:%d %b %Y}. Districts with no 2025-2026 report in this list: "
                      + (", ".join(sorted(set(pred.district) - set(rec.district))) or "none") + ".")
 
+    daily = t.get("daily")
+    if daily is not None and not daily.empty:
+        a, z = daily.date.min(), daily.date.max()
+        st_ = t.get("daily_status") or {}
+        lines += ["", f"DAILY DATA SINCE 2025 (observed rain and river flow scored by the same model, not retrained; "
+                      f"{a:%d %b %Y} to {z:%d %b %Y}, updated twice a day, last update {st_.get('last_run', 'unknown')}). "
+                      "Use district_daily and risk_on_date for these dates too. Last 7 days by district "
+                      "(7-day rain, highest risk index, flood days):"]
+        w = daily[daily.date > z - pd.Timedelta(days=7)]
+        for d, g in w.groupby("district"):
+            lines.append(f"- {d}: {g.rain_mm.sum():.0f} mm, risk up to {g['index'].max():.0f}, "
+                         f"{int(g.flood.sum())} flood day(s)")
+    jkm = t.get("jkm_relief_centres")
+    if jkm is not None and not jkm.empty:
+        j = jkm[jkm.unit_id.notna() & jkm.disaster.str.lower().str.contains("banjir")]
+        latest = pd.to_datetime(jkm.date).max()
+        now_ = j[pd.to_datetime(j.date) == latest]
+        lines += ["", f"JKM FLOOD RELIEF CENTRES (official, InfoBencana JKM, logged twice a day; latest check "
+                      f"{jkm.checked_at.max()}):"]
+        lines.append("- Open now in study districts: " + ("; ".join(
+            f"{r.district} ({r.state}) {int(r.relief_centres)} centres, {int(r.evacuees)} evacuees"
+            for _, r in now_.iterrows()) or "none") + ".")
+        past = j[pd.to_datetime(j.date) < latest].groupby("district").date.agg(["min", "max", "count"])
+        for d, r in past.iterrows():
+            lines.append(f"- Earlier: {d} had open flood relief centres on {r['count']} logged day(s), "
+                         f"{r['min']} to {r['max']}.")
+    news = t.get("flood_news_candidates")
+    if news is not None and not news.empty:
+        recent_n = news[pd.to_datetime(news.published) >= pd.Timestamp.now() - pd.Timedelta(days=21)]
+        if len(recent_n):
+            lines += ["", "UNCONFIRMED FLOOD NEWS, LAST 3 WEEKS (headlines collected automatically; not yet reviewed, "
+                          "so say 'news reports suggest' and name the outlet):"]
+            for _, r in recent_n.head(25).iterrows():
+                lines.append(f"- {str(r.published)[:10]} {r.district}: {r.headline} ({r.outlet})")
+
     if official_info:
         warn, fc = official_info.get("warnings"), official_info.get("forecasts") or {}
         lines += ["", "METMALAYSIA WARNINGS NOW (official, data.gov.my):"]
@@ -277,10 +314,14 @@ def make_tools(pred, events, recent=None):
                 return d
         return None
 
+    last = pred.date.max()
+    span = f"2010-01-01 to {last:%Y-%m-%d}"
+
     def district_daily(district: str, start_date: str, end_date: str) -> dict:
-        """Daily data for one study district between two dates (YYYY-MM-DD, at most 92 days, 2010-2024):
-        rain (mm), 7-day rain (mm), river flow (m3/s), river flow vs normal, whether a flood was reported that day,
-        and the model's next-day risk index and level."""
+        """Daily data for one study district between two dates (YYYY-MM-DD, at most 92 days, from 2010 up to
+        yesterday): rain (mm), 7-day rain (mm), river flow (m3/s), river flow vs normal, whether a flood was
+        reported that day, and the model's next-day risk index and level. From 2025 the data is observed weather
+        updated twice a day, and flood days come from dated reports and JKM relief centres."""
         d = _district(district)
         if d is None:
             return {"error": f"Unknown district. Choose one of: {', '.join(names)}"}
@@ -289,7 +330,7 @@ def make_tools(pred, events, recent=None):
             z = a + pd.Timedelta(days=92)
         s = pred[(pred.district == d) & pred.date.between(a, z)]
         if s.empty:
-            return {"error": "No data for that period (the dataset covers 2010-01-01 to 2024-12-31)."}
+            return {"error": f"No data for that period (daily data covers {span})."}
         return {"district": d, "rows": [
             {"date": f"{r.date:%Y-%m-%d}", "rain_mm": round(r.rain_mm, 1), "rain_7d_mm": round(r.rain_7d_mm, 1),
              "river_flow_m3s": round(r.discharge_m3s, 1), "flow_vs_normal": round(r.discharge_ratio_to_median, 2),
@@ -297,11 +338,11 @@ def make_tools(pred, events, recent=None):
             for _, r in s.iterrows()]}
 
     def risk_on_date(date: str) -> dict:
-        """The model's risk for all 17 districts on one date (YYYY-MM-DD, 2010-2024): risk index and level for the
-        next day, rain, 7-day rain, and whether a flood was actually reported the next day."""
+        """The model's risk for all 17 districts on one date (YYYY-MM-DD, from 2010 up to yesterday): risk index and
+        level for the next day, rain, 7-day rain, and whether a flood was actually reported the next day."""
         s = pred[pred.date == pd.Timestamp(date)]
         if s.empty:
-            return {"error": "No data for that date (the dataset covers 2010-01-01 to 2024-12-31)."}
+            return {"error": f"No data for that date (daily data covers {span}; use the LIVE OUTLOOK for today)."}
         return {"date": date, "districts": [
             {"district": r.district, "risk_index": int(r["index"]), "risk_level": r.level, "rain_mm": round(r.rain_mm, 1),
              "rain_7d_mm": round(r.rain_7d_mm, 1), "flood_reported_next_day": int(r.flood_next_day == 1)}
@@ -472,7 +513,7 @@ def error_message(err):
     return f"Something went wrong: {err[:160]}"
 
 
-def render(pred, t, cfg, live=None, labels=None, official_info=None):
+def render(pred, t, cfg, live=None, labels=None, official_info=None, hist=None):
     if not api_key():
         st.markdown("The assistant isn't switched on yet. Add a `GEMINI_API_KEY` to the app's secrets to enable it.")
         return
@@ -511,7 +552,7 @@ def render(pred, t, cfg, live=None, labels=None, official_info=None):
                     try:
                         if "chat_context" not in ss:                # built once per visit
                             ss.chat_context = build_context(pred, t, cfg, live, labels, official_info)
-                        stream = ask_stream(question, ss.chat, ss.chat_context, make_tools(pred, t["flood_events"],
+                        stream = ask_stream(question, ss.chat, ss.chat_context, make_tools(pred if hist is None else hist, t["flood_events"],
                                                                                  t.get("recent_flood_reports")))
                         with st.spinner("Thinking…"):               # only until the first words arrive
                             first = next(stream, "")

@@ -81,58 +81,63 @@ def risk_level(p, thr):
     return np.select([i < 25, i < 50, i < 75], ["Normal", "Alert", "Warning"], "Danger")
 
 
-def build_outlook():
-    cfg = json.loads((APP / "model_config.json").read_text())
+RAW_COLS = ["rain_mm", "rain_max_1h_mm", "rain_max_3h_mm", "catch_rain_mm", "discharge_m3s",
+            "temp_mean_c", "rh_mean_pct", "wind_max_kmh"]
+
+
+def hourly_maxima(times, values):
+    """Daily maximum 1-hour and 3-hour rain (local time) from an hourly series."""
+    h = pd.Series(values, index=pd.to_datetime(times), dtype=float).fillna(0)
+    return pd.DataFrame({"rain_max_1h_mm": h.resample("D").max(),
+                         "rain_max_3h_mm": h.rolling(3, min_periods=1).sum().resample("D").max()})
+
+
+def features_from_raw(raw, past_floods=None):
+    """Model inputs from raw daily weather, one row per district-day, built the same way as the training data.
+    raw: date, unit_id and RAW_COLS. past_floods: optional {unit_id: Series of 0/1 flood days by date} used for
+    past_flood_days_365d (0 when unknown)."""
     static = pd.read_csv(APP / "unit_static.csv").set_index("unit_id")
     clim = json.loads((APP / "climatology.json").read_text())
-    cpts = json.loads((APP / "catchment_points.json").read_text())
     q = np.linspace(0, 1, 1001)
-
-    units = list(static.index)
-    dist_js = _weather([(static.loc[u, "lat"], static.loc[u, "lon"]) for u in units], hourly=True)
-    uniq = sorted({(round(la, 3), round(lo, 3)) for P in cpts.values() for lo, la in P})
-    catch_js = dict(zip(uniq, _weather(uniq, hourly=False)))
-    flow_js = _get(FLOOD_URL, {"latitude": ",".join(f"{static.loc[u, 'discharge_cell_lat']:.2f}" for u in units),
-                               "longitude": ",".join(f"{static.loc[u, 'discharge_cell_lon']:.2f}" for u in units),
-                               "daily": "river_discharge", "past_days": PAST_DAYS, "forecast_days": FORECAST_DAYS})
-
-    today = pd.Timestamp.now(tz=TZ).normalize().tz_localize(None)
     frames = []
-    for u, w, fl in zip(units, dist_js, flow_js):
-        d = w["daily"]
-        idx = pd.to_datetime(d["time"])
-        rain = pd.Series(d["precipitation_sum"], index=idx, dtype=float)
+    for u, g in raw.groupby("unit_id"):
+        g = g.set_index("date").sort_index()
+        idx = g.index
+        rain = g.rain_mm.astype(float)
         x = _rain_block(rain, "rain")
         x["rain_max_7d_mm"] = rain.fillna(0).rolling(7, min_periods=1).max()
         x["rain_pct_rank"] = np.interp(rain.fillna(0), clim[u]["rain_q"], q)
-        h = pd.Series(w["hourly"]["precipitation"], index=pd.to_datetime(w["hourly"]["time"]), dtype=float).fillna(0)
-        x["rain_max_1h_mm"] = h.resample("D").max().reindex(idx)
-        x["rain_max_3h_mm"] = h.rolling(3, min_periods=1).sum().resample("D").max().reindex(idx)
+        x["rain_max_1h_mm"] = g.rain_max_1h_mm
+        x["rain_max_3h_mm"] = g.rain_max_3h_mm
         x["rain_max_3h_7d_mm"] = x.rain_max_3h_mm.rolling(7, min_periods=1).max()
-        cr = pd.concat([pd.Series(catch_js[(round(la, 3), round(lo, 3))]["daily"]["precipitation_sum"],
-                                  index=pd.to_datetime(catch_js[(round(la, 3), round(lo, 3))]["daily"]["time"]),
-                                  dtype=float) for lo, la in cpts[u]], axis=1).mean(axis=1).reindex(idx)
-        x = x.join(_rain_block(cr, "catch_rain"))
-        q_s = pd.Series(fl["daily"]["river_discharge"], index=pd.to_datetime(fl["daily"]["time"]), dtype=float).reindex(idx)
+        x = x.join(_rain_block(g.catch_rain_mm.astype(float), "catch_rain"))
+        q_s = g.discharge_m3s.astype(float)
         x["discharge_m3s"] = q_s
         x["discharge_lag1_m3s"] = q_s.shift(1)
         x["discharge_change_1d"] = q_s.diff()
         x["discharge_max_3d_m3s"] = q_s.rolling(3, min_periods=1).max()
         x["discharge_ratio_to_median"] = q_s / clim[u]["discharge_median"]
-        x["temp_mean_c"] = pd.Series(d["temperature_2m_mean"], index=idx, dtype=float)
-        x["rh_mean_pct"] = pd.Series(d["relative_humidity_2m_mean"], index=idx, dtype=float)
-        x["wind_max_kmh"] = pd.Series(d["wind_speed_10m_max"], index=idx, dtype=float)
+        for c in ("temp_mean_c", "rh_mean_pct", "wind_max_kmh"):
+            x[c] = g[c]
         for c in static.columns:
             x[c] = static.loc[u, c]
         x["month"], x["doy"] = idx.month, idx.dayofyear
         x["ne_monsoon"] = idx.month.isin([11, 12, 1, 2, 3]).astype(int)
-        x["past_flood_days_365d"] = 0
+        pf = (past_floods or {}).get(u)
+        if pf is None:
+            x["past_flood_days_365d"] = 0
+        else:                                   # flood days in the 365 days before today (today excluded)
+            full = pf.reindex(pd.date_range(min(pf.index.min(), idx.min()), idx.max()), fill_value=0)
+            x["past_flood_days_365d"] = full.shift(1).rolling(365, min_periods=1).sum().reindex(idx).fillna(0).values
         x["unit_id"] = u
         x["rain_7d_rank"] = np.interp(x.rain_7d_mm, clim[u]["rain7_q"], q)
-        x["is_forecast"] = idx > today
         frames.append(x.rename_axis("date").reset_index())
-    f = pd.concat(frames, ignore_index=True)
+    return pd.concat(frames, ignore_index=True)
 
+
+def score(f):
+    """Add the final XGBoost model's probability, risk index and level to a feature table."""
+    cfg = json.loads((APP / "model_config.json").read_text())
     model = XGBClassifier()
     model.load_model(APP / "xgboost_final.json")
     feats = cfg["features"]
@@ -148,6 +153,38 @@ def build_outlook():
     f["index"] = risk_index(f.p, thr)
     f["level"] = risk_level(f.p, thr)
     f["for_date"] = f.date + pd.Timedelta(days=1)          # features on day t -> risk for day t+1
+    return f
+
+
+def build_outlook():
+    static = pd.read_csv(APP / "unit_static.csv").set_index("unit_id")
+    cpts = json.loads((APP / "catchment_points.json").read_text())
+    units = list(static.index)
+    dist_js = _weather([(static.loc[u, "lat"], static.loc[u, "lon"]) for u in units], hourly=True)
+    uniq = sorted({(round(la, 3), round(lo, 3)) for P in cpts.values() for lo, la in P})
+    catch_js = dict(zip(uniq, _weather(uniq, hourly=False)))
+    flow_js = _get(FLOOD_URL, {"latitude": ",".join(f"{static.loc[u, 'discharge_cell_lat']:.2f}" for u in units),
+                               "longitude": ",".join(f"{static.loc[u, 'discharge_cell_lon']:.2f}" for u in units),
+                               "daily": "river_discharge", "past_days": PAST_DAYS, "forecast_days": FORECAST_DAYS})
+
+    today = pd.Timestamp.now(tz=TZ).normalize().tz_localize(None)
+    rows = []
+    for u, w, fl in zip(units, dist_js, flow_js):
+        d = w["daily"]
+        idx = pd.to_datetime(d["time"])
+        x = pd.DataFrame({"rain_mm": d["precipitation_sum"], "temp_mean_c": d["temperature_2m_mean"],
+                          "rh_mean_pct": d["relative_humidity_2m_mean"], "wind_max_kmh": d["wind_speed_10m_max"]},
+                         index=idx, dtype=float)
+        x = x.join(hourly_maxima(w["hourly"]["time"], w["hourly"]["precipitation"]))
+        x["catch_rain_mm"] = pd.concat([pd.Series(catch_js[(round(la, 3), round(lo, 3))]["daily"]["precipitation_sum"],
+                                                  index=pd.to_datetime(catch_js[(round(la, 3), round(lo, 3))]["daily"]["time"]),
+                                                  dtype=float) for lo, la in cpts[u]], axis=1).mean(axis=1).reindex(idx)
+        x["discharge_m3s"] = pd.Series(fl["daily"]["river_discharge"], index=pd.to_datetime(fl["daily"]["time"]),
+                                       dtype=float).reindex(idx)
+        x["unit_id"] = u
+        rows.append(x.rename_axis("date").reset_index())
+    f = score(features_from_raw(pd.concat(rows, ignore_index=True)))
+    f["is_forecast"] = f.date > today
     f.attrs["fetched"] = pd.Timestamp.now(tz=TZ).strftime("%d %b %Y, %H:%M MYT")
     f.attrs["today"] = today
     return f

@@ -292,6 +292,17 @@ def load():
     pred["index"] = risk_index(pred.p, thr)
     pred["level"] = risk_level(pred.p, thr)
     pred["chance"] = calibrated(pred.p, pred.region, t["calibration_map"])
+    for n in ("jkm_relief_centres", "flood_news_candidates"):
+        f = APP / f"{n}.csv"
+        t[n] = pd.read_csv(f) if f.exists() else pd.DataFrame()
+    f = APP / "daily_since_2025.csv"                 # written twice a day by daily_update.py (GitHub Action)
+    daily = pd.read_csv(f, parse_dates=["date"]) if f.exists() else pd.DataFrame()
+    if not daily.empty:
+        daily["chance"] = calibrated(daily.p, daily.region, t["calibration_map"])
+        daily["split"] = "after_2024"
+    t["daily"] = daily
+    s = APP / "daily_update_status.json"
+    t["daily_status"] = json.loads(s.read_text()) if s.exists() else {}
     return pred, t, cfg, districts
 
 
@@ -347,6 +358,8 @@ def live_outlook():
 
 PRED, T, CFG, DISTRICTS = load()
 STATE = PRED.drop_duplicates("unit_id").set_index("unit_id").state
+# 2010-2024 (model evaluation data) followed by the daily 2025+ data: used where users pick a date, never for metrics
+HIST = pd.concat([PRED, T["daily"]], ignore_index=True) if len(T["daily"]) else PRED
 CV = T["cv_metrics"][T["cv_metrics"].fold.astype(str) == "pooled"].set_index(["region", "model"])
 
 
@@ -373,13 +386,18 @@ def page_dashboard():
         hist = f.copy()
         stamp = f"Risk for {(base + pd.Timedelta(days=1)):%a %d %b %Y} · updated {meta['fetched']}"
     else:
-        c1, _ = st.columns([1, 3], vertical_alignment="bottom")
-        day = c1.date_input("Date", value=pd.Timestamp("2021-12-17"), min_value=PRED.date.min(),
-                            max_value=PRED.date.max(), label_visibility="collapsed")
-        cur = PRED[PRED.date == pd.Timestamp(day)].copy()
-        hist = PRED
+        c1, c2 = st.columns([1, 3], vertical_alignment="center")
+        day = c1.date_input("Date", value=pd.Timestamp("2021-12-17"), min_value=HIST.date.min(),
+                            max_value=HIST.date.max(), label_visibility="collapsed")
+        cur = HIST[HIST.date == pd.Timestamp(day)].copy()
+        hist = HIST
         base = pd.Timestamp(day)
         stamp = f"Risk for {(base + pd.Timedelta(days=1)):%a %d %b %Y}"
+        if base.year >= 2025:
+            st_ = T["daily_status"]
+            c2.markdown(f'<div class="small">From 2025: observed rain and river flow, updated twice a day'
+                        f'{" (last " + st_["last_run"] + ")" if st_.get("last_run") else ""}. Flood marks come from '
+                        f'dated reports and JKM relief centres.</div>', unsafe_allow_html=True)
     cur["state"] = cur.unit_id.map(STATE)
     cur["flow"] = cur.discharge_ratio_to_median
 
@@ -536,6 +554,36 @@ def page_events():
                                           "notes": "Type", "source": "Report", "source_url": "Link"}),
                          hide_index=True, width="stretch",
                          column_config={"Link": st.column_config.LinkColumn("Link", display_text="Open")})
+
+    jkm, news = T.get("jkm_relief_centres"), T.get("flood_news_candidates")
+    if (jkm is not None and len(jkm)) or (news is not None and len(news)):
+        st.write("")
+        a, b = st.columns(2, gap="medium")
+        with a, card("jkm"):
+            section("Flood relief centres (JKM)", "Official InfoBencana JKM figures, checked twice a day. "
+                                                  "Study districts only.")
+            j = jkm[jkm.unit_id.notna() & jkm.disaster.str.lower().str.contains("banjir")] if len(jkm) else jkm
+            if len(jkm):
+                st.markdown(f'<div class="small">Last checked {jkm.checked_at.max()} MYT.</div>',
+                            unsafe_allow_html=True)
+            if len(j):
+                st.dataframe(j.sort_values("date", ascending=False)[["date", "district", "state", "relief_centres",
+                                                                     "evacuees"]]
+                             .rename(columns={"date": "Date", "district": "District", "state": "State",
+                                              "relief_centres": "Centres open", "evacuees": "Evacuees"}),
+                             hide_index=True, width="stretch", height=260)
+            else:
+                st.markdown("No flood relief centres open in the 17 study districts since logging began.")
+        with b, card("news"):
+            section("Flood news to review", "Collected automatically from news headlines. Unconfirmed until "
+                                            "checked and added to the list above.")
+            if news is not None and len(news):
+                st.dataframe(news.head(60)[["published", "district", "headline", "outlet", "link"]]
+                             .assign(published=lambda x: x.published.astype(str).str[:10])
+                             .rename(columns={"published": "Date", "district": "District", "headline": "Headline",
+                                              "outlet": "Outlet", "link": "Link"}),
+                             hide_index=True, width="stretch", height=260,
+                             column_config={"Link": st.column_config.LinkColumn("Link", display_text="Open")})
 
 
 def page_results():
@@ -925,7 +973,7 @@ period, so it shows what the model would have predicted without knowing the outc
 def chat_dialog():
     f, _ = live_outlook()
     official_info = {"warnings": met_warnings(), "forecasts": met_forecasts_all()}
-    chat.render(PRED, T, CFG, f, FEATURE_LABEL, official_info)
+    chat.render(PRED, T, CFG, f, FEATURE_LABEL, official_info, hist=HIST)
 
 
 with st.container(key="askbar"):

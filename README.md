@@ -129,6 +129,27 @@ and the assistant uses it for questions about 2025–26, including the `recent_f
 are **not** used for training, so the model and its published results are unchanged. "No report" means none is in
 the list, not that no flood happened.
 
+## Daily updates (2025 onwards)
+
+`daily_update.py` runs twice a day (08:30 and 20:30 Malaysia time) through a GitHub Action
+(`.github/workflows/daily-update.yml`). Each run commits the changed files in `app_data/`, and Streamlit Cloud
+redeploys by itself. You can also start it by hand from the repository's **Actions** tab, or locally with
+`python daily_update.py`.
+
+| Step | What it does | Output |
+|---|---|---|
+| weather | Rain, wind, temperature and humidity (ERA5, the training source) and GloFAS river flow for every district-day from 1 Jan 2025 to yesterday, scored by the final model. ERA5 arrives about 5 days late, so the last few days use the forecast model's analysis until ERA5 replaces them. | `daily_since_2025.csv`, `daily_raw_since_2025.csv` |
+| jkm | Flood relief centres (PPS) open now in each district, from the public InfoBencana JKM page | `jkm_relief_centres.csv` |
+| news | Google News headlines that name a study district and describe a real flood (forecast and preparedness stories are filtered out). Marked unconfirmed. | `flood_news_candidates.csv` |
+
+- The model is **not retrained**. Its tested results stay fixed; 2025+ data is scored and shown, never used for
+  training or for the metric tables.
+- On Nov–Dec 2024, where both exist, the new rain and river data match the training dataset exactly
+  (`tests/test_daily.py`).
+- Flood days from 2025 come from the reviewed report list and from JKM relief centres in a study district.
+  News headlines are not counted until someone checks them and adds them to `recent_flood_reports.csv`.
+- The dashboard's **Past date** picker, the assistant's lookup tools and the Flood events page all use this data.
+
 ## Proposal variables tested but not used
 
 Population density (DOSM), district area and distance to river were added to the dataset, as the proposal planned. In the ablation (`results/ablation_metrics.csv`) they did not improve cross-validated skill. With only 17 districts, a fixed per-district value acts like a district ID. The final model therefore leaves them out.

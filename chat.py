@@ -8,6 +8,8 @@ exact rows from the same dataset the dashboard uses. Nothing is fetched from the
 Setup: put GEMINI_API_KEY (and optionally GEMINI_MODEL) in .streamlit/secrets.toml locally, or in
 App settings -> Secrets on Streamlit Community Cloud.
 """
+import itertools
+import logging
 import os
 import re
 from pathlib import Path
@@ -15,9 +17,10 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-DEFAULT_MODEL = "gemini-3.6-flash"          # fast and reliable in Nov 2026 tests; 3.7/3.8 were often overloaded
+DEFAULT_MODEL = "gemini-3.5-flash-lite"     # 1-4 s per answer in Nov 2026 tests, larger free quota than full Flash
 MAX_QUESTIONS = 30          # per visitor session, protects the API key's quota
 HISTORY_TURNS = 10          # messages of history sent with each question
+logging.getLogger("google_genai").setLevel(logging.ERROR)   # hides "non-text parts" notes during lookups
 BOT_AVATAR = str(Path(__file__).resolve().parent / "assets" / "icon.png")
 USER_AVATAR = ":material/person:"
 
@@ -58,7 +61,8 @@ def _setting(name, default=None):
 
 def model_candidates():
     """The configured model first, then current Flash models; the first one the key can use is kept."""
-    names = [_setting("GEMINI_MODEL"), DEFAULT_MODEL, "gemini-3.5-flash", "gemini-3.8-flash"]  # then discovered
+    names = [_setting("GEMINI_MODEL"), DEFAULT_MODEL, "gemini-3.1-flash-lite", "gemini-3.6-flash",
+             "gemini-3.5-flash"]                                                  # then discovered from the API
     return list(dict.fromkeys(n for n in names if n))
 
 
@@ -82,7 +86,7 @@ def make_client(vertex):
     from google.genai import types
     k = (api_key(), vertex)
     if k not in _CLIENTS:
-        timeout = types.HttpOptions(timeout=30_000)              # ms: give up and try another model instead
+        timeout = types.HttpOptions(timeout=25_000)              # ms: give up and try another model instead
         _CLIENTS[k] = (genai.Client(vertexai=True, api_key=k[0], http_options=timeout) if vertex
                        else genai.Client(api_key=k[0], http_options=timeout))
     return _CLIENTS[k]
@@ -94,10 +98,14 @@ def _not_found(e):
 
 
 def _overloaded(e):
-    """The model is busy or too slow right now (Google's 'high demand' 503s and 504 deadlines)."""
+    """The model can't answer right now: busy (503), over the free per-minute quota (429) or too slow (504)."""
     s = str(e)
-    return any(c in s for c in ("503", "UNAVAILABLE", "504", "DEADLINE_EXCEEDED", "high demand")) \
-        or "timed out" in s.lower() or "timeout" in s.lower()
+    return any(c in s for c in ("503", "UNAVAILABLE", "429", "RESOURCE_EXHAUSTED", "high demand")) or _slow(e)
+
+
+def _slow(e):
+    s = str(e)
+    return "504" in s or "DEADLINE_EXCEEDED" in s or "timed out" in s.lower() or "timeout" in s.lower()
 
 
 def _refused(e):
@@ -137,6 +145,9 @@ def build_context(pred, t, cfg, live=None, labels=None):
         lines.append(f"- {r.district} ({state}, {coast} coast): {int(yearly.loc[u].sum())} flood days ({yrs}); "
                      f"rain {rain[u]:.0f} mm/yr; {r.pop_density_km2:.0f} people/km2; catchment {r.catchment_area_km2:.0f} km2")
 
+    total = yearly.groupby(level=0).sum().sort_values(ascending=False)
+    lines.append("DISTRICTS RANKED BY VERIFIED FLOOD DAYS (use this order): " + ", ".join(
+        f"{i}. {us.loc[u, 'district']} {int(n)}" for i, (u, n) in enumerate(total.items(), 1)))
     lines += ["", "FLOOD EVENTS (event id: dates; districts):"]
     ev = t["flood_events"]
     for eid, g in ev.groupby("event_id", sort=False):
@@ -179,8 +190,14 @@ def build_context(pred, t, cfg, live=None, labels=None):
             extra = (f"; XGBoost minus this F1 {r.xgb_minus_model_f1:+.2f} (range {r.diff_lo:+.2f} to {r.diff_hi:+.2f}, "
                      f"one-sided p {r.p_value_f1:.3f})" if r.model != "xgboost" else "")
             lines.append(f"- {names[r.model]}: F1 {r.f1:.2f} (range {r.f1_lo:.2f}-{r.f1_hi:.2f}){extra}")
-        lines.append("- So XGBoost is significantly better than Random Forest and the seasonal average; its gain over "
-                     "the rainfall rule is borderline. On the west coast no method differs significantly.")
+        e = sig[(sig.region == "east_coast") & (sig.model != "xgboost")].set_index("model")
+        verdict = lambda p: ("significantly better than" if p < 0.05 else
+                             "borderline better than" if p < 0.10 else "not significantly different from")
+        lines.append("- In F1 at the alarm threshold, XGBoost is " + "; ".join(
+            f"{verdict(r.p_value_f1)} {names[m]} (p {r.p_value_f1:.3f})" for m, r in e.iterrows()) + ".")
+        lines.append("- In ranking flood days (PR-AUC), XGBoost is " + "; ".join(
+            f"{verdict(r.p_value_pr_auc)} {names[m]} (p {r.p_value_pr_auc:.3f})" for m, r in e.iterrows()) + ".")
+        lines.append("- On the west coast no method is reliably better; all score below 0.05 F1.")
         lines.append("- Calibration: raw probabilities are overconfident; isotonic calibration (fitted on out-of-fold "
                      "predictions) is used for the 'chance of flood' shown on the maps.")
     ew = t.get("early_warning")
@@ -293,6 +310,14 @@ def discover_models(client):
 
 
 def ask(question, history, context, tools):
+    """Whole answer as one string (used by tests and scripts; the panel streams with ask_stream)."""
+    return "".join(ask_stream(question, history, context, tools)).strip() or \
+        "Sorry, I couldn't produce an answer. Please rephrase the question."
+
+
+def ask_stream(question, history, context, tools):
+    """Yield the answer in pieces as Gemini writes it. Models are tried in turn until one starts answering;
+    once the first words arrive, the rest streams from that model."""
     from google.genai import types
 
     contents = [types.Content(role="user" if m["role"] == "user" else "model", parts=[types.Part(text=m["text"])])
@@ -303,8 +328,13 @@ def ask(question, history, context, tools):
         system_instruction=SYSTEM + "\n\n" + context, tools=tools, temperature=0.2, max_output_tokens=1200,
         automatic_function_calling=types.AutomaticFunctionCallingConfig(maximum_remote_calls=4))
 
-    def generate(client, m):
-        return client.models.generate_content(model=m, contents=contents, config=config)
+    def start(client, m):
+        """Open the stream and wait for the first words (lookups run before them); errors surface here."""
+        it = iter(client.models.generate_content_stream(model=m, contents=contents, config=config))
+        for chunk in it:
+            if chunk.text:
+                return chunk.text, it
+        return "", it
 
     key = api_key()
     order = routes()
@@ -321,15 +351,17 @@ def ask(question, history, context, tools):
                 continue
             tried.add(m)
             try:
-                resp = generate(client, m)
+                first, rest = start(client, m)
             except Exception as e:
                 if _refused(e):                             # this service refuses the key: try the other one
                     refused[vertex] = e
                     break
-                if _overloaded(e):                          # busy or too slow: move on to another model
-                    busy, busy_tries = e, busy_tries + 1
-                    if busy_tries >= 3:                     # keep the total wait to about a minute and a half
-                        raise
+                if _overloaded(e):                          # busy, over quota or too slow: try another model
+                    busy = e
+                    if _slow(e):
+                        busy_tries += 1
+                        if busy_tries >= 2:                 # never wait through more than two timeouts
+                            raise
                 elif _not_found(e):                         # model retired or not offered: try the next one
                     missing = e
                     hint = _suggested_model(e)
@@ -342,7 +374,12 @@ def ask(question, history, context, tools):
                     queue += [x for x in discover_models(client) if x not in tried]
                 continue
             _WORKING[key] = (vertex, m)
-            return (resp.text or "").strip() or "Sorry, I couldn't produce an answer. Please rephrase the question."
+            if first:
+                yield first
+            for chunk in rest:
+                if chunk.text:
+                    yield chunk.text
+            return
     if busy is not None:                                    # the models it found were all busy
         raise busy
     if missing is None:                                     # every service refused the key
@@ -354,6 +391,21 @@ def ask(question, history, context, tools):
 # ------------------------------------------------------------------------------ panel
 SUGGESTIONS = ["Which districts flood most often?", "What happened in Kuala Krai in December 2014?",
                "Why is the west coast harder to predict?"]
+
+
+def error_message(err):
+    if "API key not valid" in err or "API_KEY_INVALID" in err:
+        return "The Gemini API key isn't valid. Check GEMINI_API_KEY in the app's secrets."
+    if "PERMISSION_DENIED" in err or "403" in err:
+        return ("Google refused this key. Make sure it was created for the Gemini API (aistudio.google.com) or for a "
+                f"project with that API enabled. Details: {err[:320]}")
+    if any(c in err for c in ("429", "RESOURCE_EXHAUSTED", "503", "UNAVAILABLE")):
+        return "The assistant is busy right now. Please try again in a minute."
+    if "timed out" in err.lower() or "timeout" in err.lower() or "DEADLINE" in err:
+        return "The assistant took too long to answer. Please try again."
+    if "MODEL_NOT_FOUND" in err or "NOT_FOUND" in err or "404" in err:
+        return f"No Gemini model was available for this key. Set GEMINI_MODEL in the app's secrets. Details: {err[:240]}"
+    return f"Something went wrong: {err[:160]}"
 
 
 def render(pred, t, cfg, live=None, labels=None):
@@ -390,31 +442,23 @@ def render(pred, t, cfg, live=None, labels=None):
             with st.chat_message("assistant", avatar=BOT_AVATAR):
                 if ss.chat_count >= MAX_QUESTIONS:
                     answer = "You've reached the question limit for this visit. Please reload the page later."
+                    st.markdown(answer)
                 else:
-                    with st.spinner("Thinking…"):
-                        try:
-                            if "chat_context" not in ss:            # built once per visit
-                                ss.chat_context = build_context(pred, t, cfg, live, labels)
-                            context = ss.chat_context
-                            answer = ask(question, ss.chat, context, make_tools(pred, t["flood_events"]))
-                            ss.chat_count += 1
-                        except Exception as e:
-                            err = str(e)
-                            if "API key not valid" in err or "API_KEY_INVALID" in err:
-                                answer = "The Gemini API key isn't valid. Check GEMINI_API_KEY in the app's secrets."
-                            elif "PERMISSION_DENIED" in err or "403" in err:
-                                answer = ("Google refused this key. Make sure it was created for the Gemini API "
-                                          f"(aistudio.google.com) or for a project with that API enabled. Details: {err[:320]}")
-                            elif any(c in err for c in ("429", "RESOURCE_EXHAUSTED", "503", "UNAVAILABLE")):
-                                answer = "The assistant is busy right now. Please try again in a minute."
-                            elif "timed out" in err.lower() or "timeout" in err.lower() or "DEADLINE" in err:
-                                answer = "The assistant took too long to answer. Please try again."
-                            elif "MODEL_NOT_FOUND" in err or "NOT_FOUND" in err or "404" in err:
-                                answer = ("No Gemini model was available for this key. Set GEMINI_MODEL in the app's "
-                                          f"secrets. Details: {err[:240]}")
-                            else:
-                                answer = f"Something went wrong: {err[:160]}"
-                st.markdown(answer)
+                    try:
+                        if "chat_context" not in ss:                # built once per visit
+                            ss.chat_context = build_context(pred, t, cfg, live, labels)
+                        stream = ask_stream(question, ss.chat, ss.chat_context, make_tools(pred, t["flood_events"]))
+                        with st.spinner("Thinking…"):               # only until the first words arrive
+                            first = next(stream, "")
+                        if first:
+                            answer = (st.write_stream(itertools.chain([first], stream)) or "").strip()
+                        else:
+                            answer = "Sorry, I couldn't produce an answer. Please rephrase the question."
+                            st.markdown(answer)
+                        ss.chat_count += 1
+                    except Exception as e:
+                        answer = error_message(str(e))
+                        st.markdown(answer)
             ss.chat += [{"role": "user", "text": question}, {"role": "assistant", "text": answer}]
     st.caption("Answers use this project's data only. Questions are sent to Google Gemini, so don't include "
                "personal details. Not an official flood warning.")

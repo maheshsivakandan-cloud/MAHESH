@@ -35,7 +35,10 @@ Rules:
 - Use the tools for any question about a specific date, period or district-day value.
 - When you quote rainfall amounts for a major flood, add one short note that the dataset's rainfall (reanalysis and
   satellite averages over the district) is lower than what rain gauges recorded at the storm centre.
-- The dataset covers 1 Jan 2010 to 31 Dec 2024. The live outlook (if present below) covers the next two days only.
+- Verified flood records and daily data cover 1 Jan 2010 to 31 Dec 2024 only. For anything after 2024 (including
+  'this month', 'recently' or 'now'), say plainly that this project has no verified flood records for that period,
+  then give what IS available: the LIVE OUTLOOK, the MetMalaysia warnings and the MetMalaysia forecast below.
+- Always use the TODAY line for dates; never assume the current date is in 2024.
 - Risk index: 0-100, where 50 is the model's alarm point. Normal under 25, Alert 25-50, Warning 50-75, Danger 75+.
   These are model levels, not official JPS river levels.
 - This is a research prototype, not an official warning. For safety or evacuation questions, tell the user to
@@ -119,8 +122,10 @@ _WORKING = {}               # api key -> (use_vertex, model) that answered last 
 
 
 # ------------------------------------------------------------------------------ project data as text
-def build_context(pred, t, cfg, live=None, labels=None):
-    lines = ["PROJECT DATA", "",
+def build_context(pred, t, cfg, live=None, labels=None, official_info=None):
+    now = pd.Timestamp.now(tz="Asia/Kuala_Lumpur")
+    lines = [f"TODAY: {now:%A %d %B %Y}, {now:%H:%M} Malaysia time. 'This month' means {now:%B %Y}.", "",
+             "PROJECT DATA", "",
              "Scope: 17 districts, daily, 2010-01-01 to 2024-12-31 (93,143 district-days). Target: a verified flood "
              "report in the district on the next day. Features: rainfall (ERA5 reanalysis), upstream catchment rain, "
              "river flow (GloFAS), temperature, humidity, wind, terrain, season and recent flood history. Labels: "
@@ -150,8 +155,15 @@ def build_context(pred, t, cfg, live=None, labels=None):
         f"{i}. {us.loc[u, 'district']} {int(n)}" for i, (u, n) in enumerate(total.items(), 1)))
     lines += ["", "FLOOD EVENTS (event id: dates; districts):"]
     ev = t["flood_events"]
+    days = pred[pred.flood == 1].groupby(["district"]).date.apply(set)
     for eid, g in ev.groupby("event_id", sort=False):
-        lines.append(f"- {eid}: {g.start_date.min()} to {g.end_date.max()}; {', '.join(g.district.unique())}")
+        parts = []
+        for _, r in g.iterrows():                          # flood days per district, counted from the dataset
+            window = set(pd.date_range(r.start_date, r.end_date))
+            n = len(window & days.get(r.district, set()))
+            span = r.start_date if r.start_date == r.end_date else f"{r.start_date} to {r.end_date}"
+            parts.append(f"{r.district} {n} day{'s' * (n != 1)} ({span})")
+        lines.append(f"- {eid}: " + "; ".join(parts))
 
     m = pred.assign(month=pred.date.dt.month).groupby(["region", "month"]).flood.sum()
     for reg in ("east_coast", "west_coast"):
@@ -211,6 +223,24 @@ def build_context(pred, t, cfg, live=None, labels=None):
         if n:
             lines.append(f"- Label review (Nov 2026): {n} west-coast district flood records added from dated news and "
                          "official reports; unconfirmed suspected periods stay excluded from training.")
+
+    if official_info:
+        warn, fc = official_info.get("warnings"), official_info.get("forecasts") or {}
+        lines += ["", "METMALAYSIA WARNINGS NOW (official, data.gov.my):"]
+        if warn is None:
+            lines.append("- Not available right now (service unreachable).")
+        elif len(warn) == 0:
+            lines.append("- No active warnings for Kelantan, Terengganu, Selangor or Kuala Lumpur.")
+        else:
+            for _, w in warn.iterrows():
+                lines.append(f"- {w.title} (issued {w.issued:%d %b %H:%M}, valid to {w.valid_to:%d %b %H:%M}): "
+                             f"{' '.join(str(w.text).split())[:400]}")
+        if fc:
+            lines += ["", "METMALAYSIA 7-DAY FORECAST BY DISTRICT (official):"]
+            for d, f in fc.items():
+                if f is not None and len(f):
+                    lines.append(f"- {d}: " + "; ".join(f"{r.date:%a %d %b} {r.summary} {r.tmin}-{r.tmax}C"
+                                                      for _, r in f.head(7).iterrows()))
 
     if live is not None:
         today = live.attrs.get("today") if hasattr(live, "attrs") else None
@@ -408,7 +438,7 @@ def error_message(err):
     return f"Something went wrong: {err[:160]}"
 
 
-def render(pred, t, cfg, live=None, labels=None):
+def render(pred, t, cfg, live=None, labels=None, official_info=None):
     if not api_key():
         st.markdown("The assistant isn't switched on yet. Add a `GEMINI_API_KEY` to the app's secrets to enable it.")
         return
@@ -446,7 +476,7 @@ def render(pred, t, cfg, live=None, labels=None):
                 else:
                     try:
                         if "chat_context" not in ss:                # built once per visit
-                            ss.chat_context = build_context(pred, t, cfg, live, labels)
+                            ss.chat_context = build_context(pred, t, cfg, live, labels, official_info)
                         stream = ask_stream(question, ss.chat, ss.chat_context, make_tools(pred, t["flood_events"]))
                         with st.spinner("Thinking…"):               # only until the first words arrive
                             first = next(stream, "")

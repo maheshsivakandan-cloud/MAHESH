@@ -51,6 +51,25 @@ def warnings():
     return pd.DataFrame(rows).sort_values("issued", ascending=False) if rows else pd.DataFrame()
 
 
+def forecasts_all(districts):
+    """Forecasts for many districts from one request (about 1 s): {district: DataFrame}."""
+    js = requests.get(f"{API}/forecast", params={"limit": 5000}, timeout=30).json()
+    return {d: _shape(js, FORECAST_NAME.get(d, d)) for d in districts}
+
+
+def _shape(js, name):
+    rows = [dict(date=pd.to_datetime(f["date"]), summary=to_english(f.get("summary_forecast")),
+                 when=WHEN.get(str(f.get("summary_when", "")).strip().lower(), ""),
+                 tmin=f.get("min_temp"), tmax=f.get("max_temp"),
+                 is_district=str(f.get("location", {}).get("location_id", "")).startswith("Ds"))
+            for f in js if f.get("location", {}).get("location_name", "").lower() == name.lower()]
+    if not rows:
+        return pd.DataFrame()
+    today = pd.Timestamp.now(tz="Asia/Kuala_Lumpur").normalize().tz_localize(None)
+    f = pd.DataFrame(rows).sort_values(["date", "is_district"]).drop_duplicates("date", keep="last")
+    return f[f.date >= today].reset_index(drop=True)
+
+
 def forecast(district):
     """MetMalaysia daily forecast for one study district (English summary, min and max temperature)."""
     name = FORECAST_NAME.get(district, district)

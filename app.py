@@ -320,6 +320,14 @@ def met_warnings():
 
 
 @st.cache_data(ttl=3 * 3600, show_spinner=False)
+def met_forecasts_all():
+    try:
+        return official.forecasts_all(PRED.drop_duplicates("district").district.tolist())
+    except Exception:
+        return {}
+
+
+@st.cache_data(ttl=3 * 3600, show_spinner=False)
 def met_forecast(district):
     try:
         return official.forecast(district)
@@ -900,7 +908,8 @@ period, so it shows what the model would have predicted without knowing the outc
 @st.dialog("Flood assistant", width="large")
 def chat_dialog():
     f, _ = live_outlook()
-    chat.render(PRED, T, CFG, f, FEATURE_LABEL)
+    official_info = {"warnings": met_warnings(), "forecasts": met_forecasts_all()}
+    chat.render(PRED, T, CFG, f, FEATURE_LABEL, official_info)
 
 
 with st.container(key="askbar"):

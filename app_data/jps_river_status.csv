@@ -47,3 +47,20 @@ date,checked_at,unit_id,district,stations,alert_or_above,worst,worst_station,wor
 2026-11-18,2026-11-18 05:10,W02,Petaling (Shah Alam),8,0,Normal,Sg. Bakul di Kg. Budiman,6.98,8.0,
 2026-11-18,2026-11-18 05:10,W03,Kuala Lumpur,39,0,Normal,Sg. Keroh di Taman Cuepacs (F2),38.71,40.0,
 2026-11-18,2026-11-18 05:10,W04,Gombak,7,0,Normal,Sg. Gombak di Batu 10,75.35,77.3,
+2026-11-19,2026-11-19 04:47,K01,Kota Bharu,3,0,Normal,Sg. Kelantan di Kuala Besar (F1),0.78,1.85,
+2026-11-19,2026-11-19 04:47,K02,Pasir Mas,4,0,Normal,Sg. Golok di Rantau Panjang (F1),6.71,9.0,
+2026-11-19,2026-11-19 04:47,K03,Tanah Merah,3,0,Normal,Sg. Golok di Kg. Jenob (F1),21.2,23.5,
+2026-11-19,2026-11-19 04:47,K04,Machang,1,0,Normal,Sg. Kelantan di Kg. Temangan (F1),9.0,17.5,
+2026-11-19,2026-11-19 04:47,K05,Kuala Krai,7,0,Normal,Sg. Kelantan di Kuala Krai (F1),19.02,25.0,
+2026-11-19,2026-11-19 04:47,K06,Gua Musang,7,1,Alert,Sg. Galas di Limau Kasturi (F1),56.09,61.0,"Sg. Galas di Limau Kasturi (F1) 56.09 m (Alert, danger 61.00 m)"
+2026-11-19,2026-11-19 04:47,L01,Hulu Langat (Kajang),14,0,Normal,Sg. Langat di TNB Pangsun,132.4,133.9,
+2026-11-19,2026-11-19 04:47,L02,Sepang,6,0,Normal,Sg. Langat di Dengkil,6.0,7.5,
+2026-11-19,2026-11-19 04:47,L03,Kuala Langat (Banting),5,1,Warning,Sg. Langat di Bukit Changgang,3.86,4.2,"Sg. Langat di Bukit Changgang 3.86 m (Warning, danger 4.20 m)"
+2026-11-19,2026-11-19 04:47,T01,Kuala Terengganu,4,1,Alert,Sg. Terengganu di Rumah Pam Pulau Bahagia (F1),2.22,4.0,"Sg. Terengganu di Rumah Pam Pulau Bahagia (F1) 2.22 m (Alert, danger 4.00 m)"
+2026-11-19,2026-11-19 04:47,T02,Hulu Terengganu,8,0,Normal,Sg. Tersat di Kg. Sekayu (F1),18.49,21.0,
+2026-11-19,2026-11-19 04:47,T03,Dungun,5,0,Normal,Sg Dungun di Pasir Raja (F2),35.99,38.7,
+2026-11-19,2026-11-19 04:47,T04,Besut,4,0,Normal,Sg. Besut di Jambatan Keruak,32.25,35.0,
+2026-11-19,2026-11-19 04:47,W01,Klang,8,1,Danger,Sg. Binjai di Pekan Meru,4.45,4.2,"Sg. Binjai di Pekan Meru 4.45 m (Danger, danger 4.20 m)"
+2026-11-19,2026-11-19 04:47,W02,Petaling (Shah Alam),8,0,Normal,Sg. Bakul di Kg. Budiman,6.44,8.0,
+2026-11-19,2026-11-19 04:47,W03,Kuala Lumpur,38,0,Normal,Sg. Keroh di Taman Cuepacs (F2),38.6,40.0,
+2026-11-19,2026-11-19 04:47,W04,Gombak,7,0,Normal,Sg. Gombak di Batu 10,75.54,77.3,

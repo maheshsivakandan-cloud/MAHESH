@@ -1,4 +1,4 @@
-﻿# Updates the dashboard's 2025-onwards data twice a day (about 8:30 am and 8:30 pm Malaysia time):
+# Updates the dashboard's 2025-onwards data twice a day (about 8:30 am and 8:30 pm Malaysia time):
 # observed rain, river flow and model risk; JKM flood relief centres; unconfirmed flood news.
 # Commits the changed CSVs in app_data/, which makes Streamlit Community Cloud redeploy the app.
 # Run it by hand from the repository's Actions tab ("Run workflow").

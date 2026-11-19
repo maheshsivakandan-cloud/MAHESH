@@ -1,4 +1,4 @@
-﻿"""
+"""
 Flood Risk Outlook: Streamlit dashboard for "Predictive Flood Risk Analysis with Machine Learning in Malaysia".
 
     python -m streamlit run app.py

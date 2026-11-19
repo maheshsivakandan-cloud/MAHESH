@@ -1,4 +1,4 @@
-﻿# Predictive Flood Risk Analysis with Machine Learning in Malaysia
+# Predictive Flood Risk Analysis with Machine Learning in Malaysia
 
 Final-year project: next-day flood prediction for 17 districts in the Kelantan, Terengganu, Klang and Langat basins (2010–2024). It uses Random Forest and XGBoost, compared with simple baselines and backtested on the Dec 2014 Kelantan and Dec 2021 Klang Valley floods.
 

@@ -1,4 +1,4 @@
-﻿"""
+"""
 Daily data update, run by .github/workflows/daily-update.yml (twice a day) or by hand:
 
     python daily_update.py            # all three steps

@@ -396,6 +396,9 @@ def flood_news(wait=True):
     return None if f is None else f.reindex(columns=NEWS_COLS)
 
 
+if not hasattr(news, "get_feed"):    # Streamlit Cloud can keep an older news.py in memory after a redeploy
+    import importlib
+    news = importlib.reload(news)
 news.start_background()          # begin collecting the news as soon as the app starts, whatever page is opened
 
 

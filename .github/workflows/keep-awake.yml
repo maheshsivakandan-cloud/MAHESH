@@ -1,0 +1,27 @@
+# Streamlit Community Cloud puts apps to sleep after about 12 hours without visitors. This opens the live site
+# every 4 hours in a headless browser (and clicks "wake up" if it is asleep), so visitors never find it asleep.
+name: Keep app awake
+
+on:
+  schedule:
+    - cron: "17 */4 * * *"     # every 4 hours
+  workflow_dispatch:
+
+jobs:
+  visit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install browser
+        run: |
+          pip install playwright==1.48.0
+          python -m playwright install --with-deps chromium
+
+      - name: Visit the app
+        run: python scripts/keep_awake.py https://malaysia-flood-risk-dashboard.streamlit.app/

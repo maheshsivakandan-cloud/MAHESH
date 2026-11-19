@@ -83,7 +83,8 @@ The dataset is read from `../flood_dataset_workspace/malaysia_flood_dataset_2010
 
 | Page | What it shows |
 |---|---|
-| Dashboard | Live next-day risk (or any past date): district map, ranked district list, key numbers, active MetMalaysia warnings, JPS river stations at Alert or above, latest flood and heavy-rain news (Google News, refreshed every 30 min), the official 7-day forecast and 60-day rain, river flow and risk for one district |
+| Dashboard | Live next-day risk (or any past date): district map, ranked district list, key numbers, active MetMalaysia warnings, JPS river stations at Alert or above, the official 7-day forecast and 60-day rain, river flow and risk for one district |
+| News | Live feed of flood, flash-flood and heavy-rain stories for the study area: photos and summaries from outlet RSS feeds (Malay Mail, FMT, Berita Harian, NST, The Sun, Utusan, Harian Metro, Kosmo, Sinar Harian, Bernama) plus Google News, with type and area filters; refreshed every 30 min (`news.py`) |
 | Flood events | Dec 2014 and Dec 2021 replays: animated map, district-by-day risk timeline, results per district |
 | Model results | Accuracy against baselines (RQ2), fair testing and cross-coast transfer (RQ3), flood drivers and ablation (RQ1), full tables |
 | Data explorer | Rain and river series, flood calendar, monsoon seasonality, flood days vs normal days, district profiles |

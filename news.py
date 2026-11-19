@@ -112,33 +112,115 @@ def search(query, lang, days=2, tries=3):
         head = title.rsplit(" - ", 1)[0] if src and title.endswith(src) else title
         if SOCIAL.search(src) or SOCIAL.search(head.split(".")[0]):      # news outlets only
             continue
-        pub = it.findtext("pubDate")
-        pub = parsedate_to_datetime(pub).astimezone(pd.Timestamp.now(tz=TZ).tzinfo).replace(tzinfo=None) if pub else None
-        out.append(dict(headline=head, outlet=src, published=pub, link=it.findtext("link")))
+        src_el = it.find("source")
+        pub = _when(it.findtext("pubDate"))
+        out.append(dict(headline=head, outlet=src, published=pub, link=it.findtext("link"), image=None, summary="",
+                        site=src_el.get("url", "") if src_el is not None else ""))
     return out
 
 
-def latest(days=2, limit=40):
-    """Live feed: flood, flash flood and heavy-rain headlines for the study area, newest first."""
+# ------------------------------------------------------------------------------ outlet feeds (photos and summaries)
+# Malaysian outlets whose RSS feeds carry a photo and a summary for each story. Each holds only the latest
+# 10-50 stories of all kinds; only flood and heavy-rain stories in the study area are kept.
+OUTLET_FEEDS = [
+    ("Malay Mail", "https://www.malaymail.com/feed/rss/malaysia"),
+    ("Free Malaysia Today", "https://www.freemalaysiatoday.com/category/nation/feed/"),
+    ("Berita Harian", "https://www.bharian.com.my/feed"),
+    ("NST", "https://www.nst.com.my/feed"),
+    ("The Sun", "https://thesun.my/rss"),
+    ("The Sun", "https://thesun.my/?s=flood&feed=rss2"),                  # search feed: flood stories only
+    ("Utusan Malaysia", "https://www.utusan.com.my/feed/"),
+    ("Harian Metro", "https://www.hmetro.com.my/feed"),
+    ("Kosmo", "https://www.kosmo.com.my/feed/"),
+    ("Kosmo", "https://www.kosmo.com.my/?s=banjir&feed=rss2"),            # search feed: banjir stories only
+    ("Sinar Harian", "https://www.sinarharian.com.my/rssFeed/211"),
+    ("Bernama", "https://www.bernama.com/en/rssfeed.php"),
+]
+# "KUALA LUMPUR, Nov 19 —", "Kuala Lumpur:", "KOTA BHARU -": up to four words before the separator
+DATELINE = re.compile(r"^\s*[A-Z][A-Za-z.'’]*(\s+[A-Z][A-Za-z.'’]*){0,3}(,\s*[A-Z][a-z]{2,8}\.?\s*\d{1,2})?"
+                      r"\s*(\(Bernama\))?\s*[:—–-]+\s*")
+MEDIA = "{http://search.yahoo.com/mrss/}"
+CONTENT = "{http://purl.org/rss/1.0/modules/content/}encoded"
+
+
+def _when(text):
+    if not text:
+        return None
+    try:
+        return parsedate_to_datetime(text).astimezone(pd.Timestamp.now(tz=TZ).tzinfo).replace(tzinfo=None)
+    except Exception:
+        t = pd.to_datetime(text, errors="coerce", utc=True)
+        return None if pd.isna(t) else t.tz_convert(TZ).tz_localize(None)
+
+
+def _image(it):
+    for tag in (f"{MEDIA}content", f"{MEDIA}thumbnail", "enclosure"):
+        for el in it.findall(tag):
+            u = el.get("url", "")
+            if u and (el.get("medium") in (None, "image") or re.search(r"\.(jpe?g|png|webp)", u, re.I)):
+                return u
+    for field in ("description", CONTENT):
+        m = re.search(r'<img[^>]+src="([^"]+)"', it.findtext(field) or "")
+        if m:
+            return m.group(1)
+    return None
+
+
+def _summary(it, n=220):
+    t = re.sub(r"<[^>]+>", " ", it.findtext("description") or "")
+    t = re.sub(r"\s+", " ", t.replace("&nbsp;", " ").replace("&amp;", "&")).strip()
+    return t if len(t) <= n else t[:n].rsplit(" ", 1)[0] + "…"
+
+
+def outlet_items(name, url):
+    r = requests.get(url, headers=UA, timeout=12)
+    root = ET.fromstring(r.content)
+    site = re.match(r"https?://[^/]+", url).group(0)
+    return [dict(headline=(it.findtext("title") or "").strip(), outlet=name, published=_when(it.findtext("pubDate")),
+                 link=(it.findtext("link") or "").strip(), image=_image(it), summary=_summary(it), site=site)
+            for it in root.iter("item")]
+
+
+def _all_raw(days):
+    """Google News searches plus the outlet feeds, fetched in parallel; a source that fails is skipped."""
+    from concurrent.futures import ThreadPoolExecutor
+    jobs = [(search, (q, lang, days)) for q, lang in FEED_QUERIES] + \
+           [(outlet_items, (n, u)) for n, u in OUTLET_FEEDS]
     rows = []
-    for q, lang in FEED_QUERIES:
-        try:
-            rows += search(q, lang, days)
-        except Exception:
-            continue
-    rows = [r for r in rows if r["published"] is not None]
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        for fut in [ex.submit(f, *a) for f, a in jobs]:
+            try:
+                rows += fut.result(timeout=25)
+            except Exception:
+                continue
+    return rows
+
+
+def latest(days=2, limit=60):
+    """Live feed: flood, flash-flood and heavy-rain stories for the study area, newest first, with a photo and a
+    summary where the outlet provides them."""
+    now = pd.Timestamp.now(tz=TZ).tz_localize(None)
     feed = []
-    for r in rows:
+    for r in _all_raw(days):
         h = r["headline"]
+        if not h or r["published"] is None or r["published"] < now - pd.Timedelta(days=days):
+            continue
         k = kind(h)
-        us = match_districts(h)
-        s = match_state(h)
+        body = DATELINE.sub("", r["summary"] or "")      # "KUALA LUMPUR, Nov 19 —" is where it was written, not where
+        text = f"{h} {body}"
+        us = match_districts(h) or match_districts(body)
+        s = match_state(text)
         if not k or OFF_TOPIC.search(h) or not (us or s):
             continue
         feed.append(dict(r, kind=k, unit_id=us[0] if us else None, unit_ids=";".join(us), state=s))
+    cols = ["headline", "outlet", "published", "link", "image", "summary", "site", "kind", "unit_id", "unit_ids",
+            "state"]
     if not feed:
-        return pd.DataFrame(columns=["headline", "outlet", "published", "link", "kind", "unit_id", "state"])
-    f = pd.DataFrame(feed)
+        return pd.DataFrame(columns=cols)
+    f = pd.DataFrame(feed)[cols]
     f["key"] = f.headline.str.lower().str.replace(r"\W+", " ", regex=True).str.strip()
-    f = f.sort_values("published", ascending=False).drop_duplicates("key").drop(columns="key")
+    # the same story from Google News and from the outlet's own feed: keep the copy with a photo
+    f["has_img"] = f.image.notna()
+    f = f.sort_values(["has_img", "published"], ascending=False).drop_duplicates("key")
+    f = f.sort_values("published", ascending=False).drop(columns=["key", "has_img"])
     return f.head(limit).reset_index(drop=True)

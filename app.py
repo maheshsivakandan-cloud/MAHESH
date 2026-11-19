@@ -376,13 +376,23 @@ def river_now():
         return None
 
 
+NEWS_COLS = ["headline", "outlet", "published", "link", "image", "summary", "site", "kind", "unit_id", "unit_ids",
+             "state"]
+
+
 @st.cache_data(ttl=1800, show_spinner=False)
-def flood_news():
-    """Live flood, flash-flood and heavy-rain headlines for the study area (Google News, cached 30 minutes)."""
+def _flood_news(schema):
     try:
         return news.latest()
     except Exception:
         return None
+
+
+def flood_news():
+    """Live flood, flash-flood and heavy-rain stories for the study area (cached 30 minutes). The column list is
+    part of the cache key, so a copy cached by an older version of the app is never reused."""
+    f = _flood_news(",".join(NEWS_COLS))
+    return None if f is None else f.reindex(columns=NEWS_COLS)
 
 
 NEWS_TAG = {"Flash flood": "flash", "Flood": "flood", "Heavy rain": "rain"}

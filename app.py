@@ -17,7 +17,6 @@ import plotly.io as pio
 import streamlit as st
 
 import chat
-import news
 import official
 from live import build_outlook, risk_index, risk_level
 
@@ -182,46 +181,6 @@ h1, h2, h3 {{letter-spacing: -0.02em; color: {INK};}}
 .flag {{display: inline-block; background: #ECFDF3; color: #067647; border-radius: 999px; padding: 2px 10px;
         font-size: 0.75rem; font-weight: 600;}}
 .small {{color: {FAINT}; font-size: 0.78rem;}}
-.tag {{display: inline-block; border-radius: 999px; padding: 1px 8px; font-size: 0.7rem; font-weight: 600;
-       margin-right: 8px; vertical-align: 1px;}}
-.tag-flash {{background: #FEE4E2; color: #B42318;}} .tag-flood {{background: #FEF0C7; color: #B54708;}}
-.tag-rain {{background: #E0F2FE; color: #026AA2;}}
-a.nf-lead, a.nf-item {{text-decoration: none !important; color: inherit !important; display: grid;}}
-a.nf-lead {{grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 24px; align-items: center;
-           padding-bottom: 18px; border-bottom: 1px solid {LINE};}}
-.nf-lead-img {{width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 12px; background: #F2F4F7;}}
-.nf-lead-head {{font-size: 1.45rem; font-weight: 700; line-height: 1.25; color: {INK}; margin: 8px 0;}}
-a.nf-item {{grid-template-columns: 168px minmax(0, 1fr); gap: 18px; padding: 16px 0; border-bottom: 1px solid {LINE};}}
-.nf-thumb {{width: 168px; height: 106px; object-fit: cover; border-radius: 10px; background: #F2F4F7;}}
-.nf-tile {{display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
-          background: #F2F4F7; color: {MUTED}; font-size: 0.72rem; font-weight: 600; text-align: center;
-          padding: 6px;}}
-.nf-tile img {{width: 32px; height: 32px; border-radius: 6px;}}
-.nf-meta {{color: {MUTED}; font-size: 0.78rem;}}
-.nf-meta b {{color: #344054; font-weight: 600;}}
-.nf-head {{font-size: 1.04rem; font-weight: 650; line-height: 1.35; color: {INK}; margin: 5px 0 4px;}}
-a.nf-item:hover .nf-head, a.nf-lead:hover .nf-lead-head {{text-decoration: underline;}}
-.nf-sum {{color: #475467; font-size: 0.88rem; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2;
-         -webkit-box-orient: vertical; overflow: hidden;}}
-.nf-more {{margin-top: 22px;}}
-.nf-more h4 {{font-size: 0.8rem; text-transform: uppercase; letter-spacing: .06em; color: {MUTED}; margin: 0 0 4px;}}
-a.nf-line {{display: block; padding: 10px 0; border-bottom: 1px solid {LINE}; text-decoration: none !important;
-           color: inherit !important; line-height: 1.45;}}
-.nf-line-head {{font-weight: 600; color: {INK}; font-size: 0.93rem;}}
-a.nf-line:hover .nf-line-head {{text-decoration: underline;}}
-.nf-side h4 {{font-size: 0.8rem; text-transform: uppercase; letter-spacing: .06em; color: {MUTED}; margin: 0 0 8px;}}
-.nf-chip {{display: inline-block; border: 1px solid {LINE}; border-radius: 999px; padding: 3px 10px;
-          font-size: 0.8rem; margin: 0 6px 6px 0; color: #344054;}}
-.nf-stat {{display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid {LINE};
-          font-size: 0.88rem;}}
-@media (max-width: 640px) {{
-  a.nf-lead {{grid-template-columns: 1fr; gap: 12px;}}
-  .nf-lead-head {{font-size: 1.2rem;}}
-  a.nf-item {{grid-template-columns: 104px minmax(0, 1fr); gap: 12px; padding: 12px 0;}}
-  .nf-thumb {{width: 104px; height: 78px;}}
-  .nf-head {{font-size: 0.95rem;}}
-  .nf-sum {{display: none;}}
-}}
 </style>""", unsafe_allow_html=True)
 
 
@@ -333,7 +292,7 @@ def load():
     pred["index"] = risk_index(pred.p, thr)
     pred["level"] = risk_level(pred.p, thr)
     pred["chance"] = calibrated(pred.p, pred.region, t["calibration_map"])
-    for n in ("jps_river_status", "flood_news_candidates"):
+    for n in ("jps_river_status",):
         f = APP / f"{n}.csv"
         t[n] = pd.read_csv(f) if f.exists() else pd.DataFrame()
     f = APP / "daily_since_2025.csv"                 # written twice a day by daily_update.py (GitHub Action)
@@ -380,79 +339,6 @@ def river_now():
         return lv, official.river_summary(lv), pd.Timestamp.now(tz="Asia/Kuala_Lumpur").strftime("%d %b, %H:%M")
     except Exception:
         return None
-
-
-NEWS_COLS = ["headline", "outlet", "published", "link", "image", "summary", "site", "kind", "unit_id", "unit_ids",
-             "state"]
-
-
-def flood_news(wait=True):
-    """Live flood, flash-flood and heavy-rain stories for the study area. news.py refreshes them in a background
-    thread every 20 minutes, so this returns at once (except for the very first visit after the app starts)."""
-    try:
-        f, _ = news.get_feed(wait=wait)
-    except Exception:
-        return None
-    return None if f is None else f.reindex(columns=NEWS_COLS)
-
-
-if not hasattr(news, "get_feed"):    # Streamlit Cloud can keep an older news.py in memory after a redeploy
-    import importlib
-    news = importlib.reload(news)
-news.start_background()          # begin collecting the news as soon as the app starts, whatever page is opened
-
-
-NEWS_TAG = {"Flash flood": "flash", "Flood": "flood", "Heavy rain": "rain"}
-
-
-def _ago(t):
-    now = pd.Timestamp.now(tz="Asia/Kuala_Lumpur").tz_localize(None)
-    m = max(0, int((now - t).total_seconds() // 60))
-    return "just now" if m < 2 else f"{m} min ago" if m < 60 else f"{m // 60} h ago" if m < 24 * 60 else f"{t:%d %b, %H:%M}"
-
-
-def _place(r):
-    names = PRED.drop_duplicates("unit_id").set_index("unit_id").district
-    if isinstance(r.unit_ids, str) and r.unit_ids:
-        return ", ".join(names.get(u, u) for u in r.unit_ids.split(";"))
-    return r.state if isinstance(r.state, str) else ""
-
-
-def _picture(r, cls):
-    """The story's photo, or the outlet's logo on a plain tile when the feed has no photo."""
-    import html as _h
-    import re as _re
-    if isinstance(r.image, str) and r.image:
-        return f'<img class="{cls}" src="{_h.escape(r.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">'
-    dom = _re.sub(r"^https?://(www\.)?", "", str(r.site or "")).split("/")[0]
-    logo = (f'<img src="https://www.google.com/s2/favicons?domain={_h.escape(dom)}&sz=64" alt="" loading="lazy">'
-            if dom else "")
-    return f'<div class="{cls} nf-tile">{logo}<span>{_h.escape(r.outlet)}</span></div>'
-
-
-def _headline(r):
-    """Compact text row for a story without a photo."""
-    import html as _h
-    place = _place(r)
-    return (f'<a class="nf-line" href="{_h.escape(str(r.link))}" target="_blank" rel="noopener">'
-            f'<span class="tag tag-{NEWS_TAG[r.kind]}">{r.kind}</span><span class="nf-line-head">'
-            f'{_h.escape(r.headline)}</span><span class="nf-meta"> · {_h.escape(r.outlet)} · {_ago(r.published)}'
-            f'{" · " + _h.escape(place) if place else ""}</span></a>')
-
-
-def _story(r, lead=False):
-    import html as _h
-    link = _h.escape(str(r.link))
-    place = _place(r)
-    meta = (f'<span class="tag tag-{NEWS_TAG[r.kind]}">{r.kind}</span><b>{_h.escape(r.outlet)}</b> · {_ago(r.published)}'
-            + (f' · {_h.escape(place)}' if place else ""))
-    summary = f'<div class="nf-sum">{_h.escape(r.summary)}</div>' if isinstance(r.summary, str) and r.summary else ""
-    if lead:
-        return (f'<a class="nf-lead" href="{link}" target="_blank" rel="noopener">{_picture(r, "nf-lead-img")}'
-                f'<div><div class="nf-meta">{meta}</div><div class="nf-lead-head">{_h.escape(r.headline)}</div>'
-                f'{summary}</div></a>')
-    return (f'<a class="nf-item" href="{link}" target="_blank" rel="noopener">{_picture(r, "nf-thumb")}'
-            f'<div><div class="nf-meta">{meta}</div><div class="nf-head">{_h.escape(r.headline)}</div>{summary}</div></a>')
 
 
 @st.cache_data(ttl=3 * 3600, show_spinner=False)
@@ -714,17 +600,15 @@ def page_events():
                          hide_index=True, width="stretch",
                          column_config={"Link": st.column_config.LinkColumn("Link", display_text="Open")})
 
-    jps, news = T.get("jps_river_status"), T.get("flood_news_candidates")
-    if (jps is not None and len(jps)) or (news is not None and len(news)):
+    jps = T.get("jps_river_status")
+    if jps is not None and len(jps):
         st.write("")
-        a, b = st.columns(2, gap="medium")
-        with a, card("jps"):
+        with card("jps"):
             section("High river levels (JPS)", "Study districts where a JPS station reached Alert or above, "
                                                "logged twice a day from JPS Public Infobanjir.")
-            j = jps[jps.alert_or_above > 0] if len(jps) else jps
-            if len(jps):
-                st.markdown(f'<div class="small">Logging since {jps.date.min()}; last check {jps.checked_at.max()} '
-                            'MYT.</div>', unsafe_allow_html=True)
+            j = jps[jps.alert_or_above > 0]
+            st.markdown(f'<div class="small">Logging since {jps.date.min()}; last check {jps.checked_at.max()} '
+                        'MYT.</div>', unsafe_allow_html=True)
             if len(j):
                 st.dataframe(j.sort_values("checked_at", ascending=False)
                              [["checked_at", "district", "worst", "stations_at_alert_or_above"]]
@@ -733,16 +617,6 @@ def page_events():
                              hide_index=True, width="stretch", height=260)
             else:
                 st.markdown("No station in the study districts has reached Alert since logging began.")
-        with b, card("news"):
-            section("Flood news to review", "Collected automatically from news headlines. Unconfirmed until "
-                                            "checked and added to the list above.")
-            if news is not None and len(news):
-                st.dataframe(news.head(60)[["published", "district", "headline", "outlet", "link"]]
-                             .assign(published=lambda x: x.published.astype(str).str[:10])
-                             .rename(columns={"published": "Date", "district": "District", "headline": "Headline",
-                                              "outlet": "Outlet", "link": "Link"}),
-                             hide_index=True, width="stretch", height=260,
-                             column_config={"Link": st.column_config.LinkColumn("Link", display_text="Open")})
 
 
 def page_results():
@@ -1131,8 +1005,7 @@ period, so it shows what the model would have predicted without knowing the outc
 @st.dialog("Flood assistant", width="large")
 def chat_dialog():
     f, _ = live_outlook()
-    official_info = {"warnings": met_warnings(), "forecasts": met_forecasts_all(), "rivers": river_now(),
-                     "news": flood_news(wait=False)}           # never make the assistant wait for the news
+    official_info = {"warnings": met_warnings(), "forecasts": met_forecasts_all(), "rivers": river_now()}
     chat.render(PRED, T, CFG, f, FEATURE_LABEL, official_info, hist=HIST)
 
 
@@ -1140,67 +1013,7 @@ with st.container(key="askbar"):
     if st.button("Ask the assistant", key="ask-open"):
         chat_dialog()
 
-def page_news():
-    title("Flood news", "Floods, flash floods and heavy rain in Kelantan, Terengganu, Selangor and Kuala Lumpur")
-    with st.spinner("Collecting the latest stories (first visit after a restart takes about 30 seconds)…"):
-        feed = flood_news()
-    if feed is None or not len(feed):
-        st.markdown('<div class="banner">News feeds are not answering right now. Please try again shortly.</div>',
-                    unsafe_allow_html=True)
-        return
-    c1, c2, _ = st.columns([3, 2, 2], vertical_alignment="bottom")
-    kind_ = c1.segmented_control("Type", ["All", "Flash flood", "Flood", "Heavy rain"], default="All",
-                                 label_visibility="collapsed", key="hero-news-kind") or "All"
-    area = c2.selectbox("Area", ["All areas", "Kelantan", "Terengganu", "Selangor", "Kuala Lumpur"],
-                        label_visibility="collapsed", key="news-area")
-    f = feed.copy()
-    state_of = PRED.drop_duplicates("unit_id").set_index("unit_id").state.replace({"WP Kuala Lumpur": "Kuala Lumpur"})
-    f["area"] = f.unit_id.map(state_of).fillna(f.state)
-    if kind_ != "All":
-        f = f[f.kind == kind_]
-    if area != "All areas":
-        f = f[f.area == area]
-    st.write("")
-    main, side = st.columns([8, 3], gap="large")
-    with main, card("newsmain"):
-        if not len(f):
-            st.markdown("No stories match these filters in the last 2 days.")
-        else:
-            has_img = f.image.apply(lambda v: isinstance(v, str) and v.startswith("http"))
-            pics, plain = f[has_img], f[~has_img]
-            if len(pics):
-                st.html(_story(pics.iloc[0], lead=True) + "".join(_story(r) for _, r in pics.iloc[1:25].iterrows()))
-                if len(pics) > 25:
-                    with st.expander(f"{len(pics) - 25} older stories"):
-                        st.html("".join(_story(r) for _, r in pics.iloc[25:].iterrows()))
-            if len(plain):
-                st.html('<div class="nf-more"><h4>More headlines</h4>' +
-                        "".join(_headline(r) for _, r in plain.iterrows()) + "</div>")
-    with side, card("newsside"):
-        counts = feed.kind.value_counts()
-        places = pd.Series([p for u in feed.unit_ids.dropna() for p in str(u).split(";") if p]).value_counts()
-        names = PRED.drop_duplicates("unit_id").set_index("unit_id").district
-        stats = "".join(f'<div class="nf-stat"><span><span class="tag tag-{NEWS_TAG[k]}">{k}</span></span>'
-                        f'<b>{int(counts.get(k, 0))}</b></div>' for k in NEWS_TAG)
-        chips = "".join(f'<span class="nf-chip">{names.get(u, u)} · {n}</span>' for u, n in places.head(10).items())
-        st.markdown(f'<div class="nf-side"><h4>Last 2 days</h4>{stats}<div style="height:18px"></div>'
-                    f'<h4>Districts in the news</h4>{chips or "<span class=small>None named</span>"}'
-                    f'<div style="height:18px"></div><h4>Official sources</h4>'
-                    '<div class="small" style="font-size:.84rem;line-height:1.7">'
-                    '<a href="https://publicinfobanjir.water.gov.my" target="_blank">JPS Public Infobanjir</a> · river levels<br>'
-                    '<a href="https://www.met.gov.my" target="_blank">MetMalaysia</a> · weather warnings<br>'
-                    '<a href="https://portalbencana.nadma.gov.my" target="_blank">NADMA Portal Bencana</a> · disasters'
-                    '</div></div>', unsafe_allow_html=True)
-    at = news.get_feed(wait=False)[1]
-    st.markdown('<div class="small" style="margin-top:14px">Stories from Malaysian news outlets (their own feeds, '
-                'Bing News and Google News), last 2 days, refreshed every 20 minutes'
-                f'{f" (last update {at:%d %b, %H:%M})" if at is not None else ""}. Photos and summaries belong to the '
-                'outlets. Not verified by this project; follow official sources for safety.</div>',
-                unsafe_allow_html=True)
-
-
 nav = st.navigation([st.Page(page_dashboard, title="Dashboard", default=True, url_path="dashboard"),
-                     st.Page(page_news, title="News", url_path="news"),
                      st.Page(page_events, title="Flood events", url_path="events"),
                      st.Page(page_results, title="Model results", url_path="results"),
                      st.Page(page_data, title="Data explorer", url_path="data"),

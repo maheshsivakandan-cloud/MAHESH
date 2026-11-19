@@ -26,7 +26,7 @@ def load():
     t = {n: pd.read_csv(APP / f"{n}.csv") for n in
          ("cv_metrics", "backtest_metrics", "backtest_events", "generalisation_metrics", "feature_importance",
           "flood_events", "unit_static")}
-    for n in ("significance", "early_warning", "recent_flood_reports", "jps_river_status", "flood_news_candidates"):
+    for n in ("significance", "early_warning", "recent_flood_reports", "jps_river_status"):
         f = APP / f"{n}.csv"
         t[n] = pd.read_csv(f) if f.exists() else pd.DataFrame()
     cfg = json.loads((APP / "model_config.json").read_text())

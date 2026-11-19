@@ -38,10 +38,10 @@ Rules:
   satellite averages over the district) is lower than what rain gauges recorded at the storm centre.
 - The model was trained and tested on 2010-2024. From 1 Jan 2025 to yesterday there is DAILY DATA (observed rain,
   river flow and the same model's risk, updated twice a day), available through district_daily and risk_on_date.
-- For floods in 2025 and 2026 (including 'this month', 'recently' or 'now'), use, in this order: RECENT FLOOD
-  REPORTS (reviewed, with sources; or the recent_flood_reports tool), then LATEST NEWS and UNCONFIRMED FLOOD NEWS
-  (say they are news reports, not verified). For river conditions now, use JPS RIVER LEVELS NOW (official water
-  levels). For 'now', 'today' or 'this week', combine JPS levels, MetMalaysia warnings and the latest news. Give the date, district and source. If nothing matches, say no
+- For floods in 2025 and 2026 (including 'this month', 'recently' or 'now'), use RECENT FLOOD REPORTS (reviewed,
+  with sources; or the recent_flood_reports tool). For river conditions now, use JPS RIVER LEVELS NOW (official
+  water levels). For 'now', 'today' or 'this week', combine JPS levels and MetMalaysia warnings.
+  Give the date, district and source. If nothing matches, say no
   flood report was found for that district and period in the project's lists (not that no flood happened), then
   add the LIVE OUTLOOK, MetMalaysia warnings and forecast. None of the 2025-26 data was used to train the model.
 - Always use the TODAY line for dates; never assume the current date is in 2024.
@@ -263,28 +263,12 @@ def build_context(pred, t, cfg, live=None, labels=None, official_info=None):
             lines.append(f"- {names_by_id.get(r.unit_id, r.unit_id)}: {int(r.stations)} stations, "
                          f"{int(r.alert_or_above)} at Alert or above, highest {r.worst} "
                          f"({r.worst_station} {r.worst_level_m:.2f} m, danger level {r.worst_danger_m:.2f} m)")
-    feed = (official_info or {}).get("news")
-    if feed is not None and len(feed):
-        lines += ["", "LATEST NEWS, LAST 2 DAYS (live headlines on floods, flash floods and heavy rain from Malaysian "
-                      "outlets via Google News; not verified by this project, so say 'news reports say' and name the "
-                      "outlet and time):"]
-        for _, r in feed.head(30).iterrows():
-            place = names_by_id.get(r.unit_id, "") if isinstance(r.unit_id, str) else (r.state or "")
-            lines.append(f"- {r.published:%d %b %H:%M} [{r.kind}] {place}: {r.headline} ({r.outlet})")
     jps = t.get("jps_river_status")
     if jps is not None and not jps.empty:
         h = jps[jps.alert_or_above > 0]
         lines += ["", f"JPS HIGH RIVER LEVEL LOG (twice a day since {jps.date.min()}; Alert or above only):"]
         lines += [f"- {r.checked_at} {r.district}: {r.worst}; {r.stations_at_alert_or_above}"
                   for _, r in h.sort_values("checked_at", ascending=False).head(30).iterrows()] or ["- none logged"]
-    news = t.get("flood_news_candidates")
-    if news is not None and not news.empty:
-        recent_n = news[pd.to_datetime(news.published) >= pd.Timestamp.now() - pd.Timedelta(days=21)]
-        if len(recent_n):
-            lines += ["", "UNCONFIRMED FLOOD NEWS, LAST 3 WEEKS (headlines collected automatically; not yet reviewed, "
-                          "so say 'news reports suggest' and name the outlet):"]
-            for _, r in recent_n.head(25).iterrows():
-                lines.append(f"- {str(r.published)[:10]} {r.district}: {r.headline} ({r.outlet})")
 
     if official_info:
         warn, fc = official_info.get("warnings"), official_info.get("forecasts") or {}

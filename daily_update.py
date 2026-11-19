@@ -1,8 +1,8 @@
 """
 Daily data update, run by .github/workflows/daily-update.yml (twice a day) or by hand:
 
-    python daily_update.py            # all three steps
-    python daily_update.py weather    # or: jkm, news
+    python daily_update.py            # jps and weather
+    python daily_update.py weather    # or: jps, jkm
 
 1. weather  Observed rain, river flow and weather for every district-day from 1 Jan 2025 to yesterday, scored with
             the final XGBoost model (the model is NOT retrained). Rain, wind, temperature and humidity are ERA5 from
@@ -13,10 +13,6 @@ Daily data update, run by .github/workflows/daily-update.yml (twice a day) or by
 2. jkm      Snapshot of flood relief centres (PPS) open now, by district, from the public JKM InfoBencana page.
             An open relief centre in a study district counts as an official flood signal for that day.
             -> app_data/jkm_relief_centres.csv (one row per date and district, appended)
-3. news     Flood news from Google News RSS whose headline names a study district and describes an actual flood
-            (forecasts and preparedness stories are filtered out). These are UNCONFIRMED until reviewed and moved to
-            recent_flood_reports.csv by hand.
-            -> app_data/flood_news_candidates.csv (appended, de-duplicated)
 
 Nothing personal is sent: plain GET requests with a generic user agent.
 """
@@ -25,15 +21,12 @@ import json
 import re
 import sys
 import time
-import xml.etree.ElementTree as ET
-from email.utils import parsedate_to_datetime
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import requests
 
-import news
 from live import FLOOD_URL, FORECAST_URL, RAW_COLS, TZ, _get, features_from_raw, hourly_maxima, score
 
 HERE = Path(__file__).resolve().parent
@@ -44,7 +37,7 @@ WARMUP = pd.Timestamp("2024-11-15")          # rolling sums need 30 days of hist
 ERA5_LAG_DAYS = 6
 UA = {"User-Agent": "Mozilla/5.0 (flood-research-dashboard)"}
 RAW_FILE, DAILY_FILE = APP / "daily_raw_since_2025.csv", APP / "daily_since_2025.csv"
-JKM_FILE, NEWS_FILE = APP / "jkm_relief_centres.csv", APP / "flood_news_candidates.csv"
+JKM_FILE = APP / "jkm_relief_centres.csv"
 JPS_FILE = APP / "jps_river_status.csv"
 JKM_URL = "https://infobencanajkmv2.jkm.gov.my/landing/index.php?b=0&a=0"
 
@@ -229,7 +222,7 @@ def update_jkm():
           f"({', '.join(hit.district) or 'none'}); JKM updated {snap.jkm_updated.iloc[0] if len(snap) else '?'}")
 
 
-# ============================================================================== 2b. JPS river levels
+# ============================================================================== 3. JPS river levels
 def update_jps():
     """Log official JPS river levels: one row per study district per run (stations reporting, how many at Alert or
     above, the worst station), plus every station at Alert or above."""
@@ -253,61 +246,16 @@ def update_jps():
              or "none"))
 
 
-# ============================================================================== 3. news candidates
-PLACE_OR = ('("Shah Alam" OR Klang OR Petaling OR Subang OR Kajang OR "Hulu Langat" OR "Kota Bharu" OR "Pasir Mas" '
-            'OR "Kuala Krai" OR "Gua Musang" OR "Tanah Merah" OR Machang OR Dungun OR Besut OR "Kuala Terengganu" '
-            'OR "Hulu Terengganu" OR Gombak OR Rawang OR Sepang OR Banting OR "Kuala Langat")')
-REVIEW_QUERIES = news.FEED_QUERIES + [(f'(banjir OR "banjir kilat") {PLACE_OR}', "ms"),
-                                      (f'(flood OR floods OR "flash flood" OR "flash floods") {PLACE_OR}', "en")]
-
-
-def update_news(days=3):
-    """Flood headlines that name a study district and describe a flood that happened (4 combined searches)."""
-    rows = []
-    for q, lang in REVIEW_QUERIES:
-        try:
-            items = news.search(q, lang, days)
-        except Exception as e:
-            print(f"  news search failed ({lang}): {e}")
-            continue
-        for it in items:
-            head = it["headline"]
-            us = news.match_districts(head)
-            if not us or not news.IMPACT.search(head) or news.NOT_EVENT.search(head):
-                continue
-            pub = it["published"]
-            for u in us:                                    # one row per district named in the headline
-                rows.append(dict(published=pub.strftime("%Y-%m-%d %H:%M") if pub is not None else "", unit_id=u,
-                                 headline=head, outlet=it["outlet"], link=it["link"],
-                                 first_seen=f"{today_myt():%Y-%m-%d}", status="unconfirmed"))
-        time.sleep(3)
-    new = pd.DataFrame(rows)
-    old = pd.read_csv(NEWS_FILE) if NEWS_FILE.exists() else pd.DataFrame()
-    allr = pd.concat([old, new], ignore_index=True)
-    if allr.empty:
-        print("  news: nothing found")
-        return
-    allr["key"] = allr.headline.str.lower().str.replace(r"\W+", " ", regex=True).str.strip()
-    allr = allr.drop_duplicates(["key", "unit_id"], keep="first").drop(columns="key")
-    allr = allr[~allr.outlet.astype(str).str.contains(news.SOCIAL)]
-    allr["district"] = allr.unit_id.map(unit_table().district)
-    allr = allr.sort_values("published", ascending=False)
-    allr.to_csv(NEWS_FILE, index=False)
-    print(f"  news: {len(allr) - len(old)} new flood headlines naming a study district ({len(allr)} in total)")
-
-
 def main():
     args = sys.argv[1:]
-    days = next((int(a) for a in args if a.isdigit()), 3)          # e.g. "news 30" looks back 30 days
     # jkm is not in the default list: the JKM site does not answer cloud servers (run "python daily_update.py jkm"
     # from a Malaysian connection if needed)
-    steps = [a for a in args if not a.isdigit()] or ["jps", "news", "weather"]
+    steps = args or ["jps", "weather"]
     failed = []
     for s in steps:
         print(f"[{s}]", flush=True)
         try:
-            {"weather": update_weather, "jkm": update_jkm, "jps": update_jps,
-             "news": lambda: update_news(days)}[s]()
+            {"weather": update_weather, "jkm": update_jkm, "jps": update_jps}[s]()
         except Exception as e:                  # one failing source must not stop the others
             print(f"  FAILED: {e}")
             failed.append(s)

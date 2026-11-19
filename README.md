@@ -84,7 +84,6 @@ The dataset is read from `../flood_dataset_workspace/malaysia_flood_dataset_2010
 | Page | What it shows |
 |---|---|
 | Dashboard | Live next-day risk (or any past date): district map, ranked district list, key numbers, active MetMalaysia warnings, JPS river stations at Alert or above, the official 7-day forecast and 60-day rain, river flow and risk for one district |
-| News | Live feed of flood, flash-flood and heavy-rain stories for the study area: photos and summaries from outlet RSS feeds (Malay Mail, FMT, Berita Harian, NST, The Sun, Utusan, Harian Metro, Kosmo, Sinar Harian, Bernama) plus Google News, with type and area filters; refreshed every 30 min (`news.py`) |
 | Flood events | Dec 2014 and Dec 2021 replays: animated map, district-by-day risk timeline, results per district |
 | Model results | Accuracy against baselines (RQ2), fair testing and cross-coast transfer (RQ3), flood drivers and ablation (RQ1), full tables |
 | Data explorer | Rain and river series, flood calendar, monsoon seasonality, flood days vs normal days, district profiles |
@@ -142,7 +141,6 @@ redeploys by itself. You can also start it by hand from the repository's **Actio
 |---|---|---|
 | weather | Rain, wind, temperature and humidity (ERA5, the training source) and GloFAS river flow for every district-day from 1 Jan 2025 to yesterday, scored by the final model. ERA5 arrives about 5 days late, so the last few days use the forecast model's analysis until ERA5 replaces them. | `daily_since_2025.csv`, `daily_raw_since_2025.csv` |
 | jps | Official river water levels from JPS Public Infobanjir for the ~135 stations in the study districts, with each district's worst level (Normal, Alert, Warning, Danger) | `jps_river_status.csv` |
-| news | Google News headlines that name a study district and describe a real flood (forecast and preparedness stories are filtered out). Marked unconfirmed. | `flood_news_candidates.csv` |
 
 - The model is **not retrained**. Its tested results stay fixed; 2025+ data is scored and shown, never used for
   training or for the metric tables.
@@ -151,7 +149,6 @@ redeploys by itself. You can also start it by hand from the repository's **Actio
 - Flood days from 2025 come from the reviewed report list. JPS river levels are shown and logged, but not counted as flood days.
 - The live dashboard also reads JPS river levels directly, every 15 minutes, so it never depends on the scheduled job or on any personal computer.
 - JKM InfoBencana (relief centres) does not answer cloud servers, so it is not used. `python daily_update.py jkm` still works from a Malaysian connection.
-  News headlines are not counted until someone checks them and adds them to `recent_flood_reports.csv`.
 - The dashboard's **Past date** picker, the assistant's lookup tools and the Flood events page all use this data.
 
 ## Proposal variables tested but not used

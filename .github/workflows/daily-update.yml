@@ -1,5 +1,5 @@
 # Updates the dashboard's 2025-onwards data twice a day (about 8:30 am and 8:30 pm Malaysia time):
-# observed rain, river flow and model risk; JKM flood relief centres; unconfirmed flood news.
+# observed rain, river flow and model risk, and official JPS river levels.
 # Commits the changed CSVs in app_data/, which makes Streamlit Community Cloud redeploy the app.
 # Run it by hand from the repository's Actions tab ("Run workflow").
 name: Daily data update
@@ -40,7 +40,7 @@ jobs:
           git config user.name "daily-update-bot"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add app_data/daily_raw_since_2025.csv app_data/daily_since_2025.csv \
-                  app_data/jps_river_status.csv app_data/flood_news_candidates.csv \
+                  app_data/jps_river_status.csv \
                   app_data/daily_update_status.json 2>/dev/null || true
           if git diff --cached --quiet; then
             echo "No changes"

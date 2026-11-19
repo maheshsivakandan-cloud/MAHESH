@@ -83,7 +83,7 @@ The dataset is read from `../flood_dataset_workspace/malaysia_flood_dataset_2010
 
 | Page | What it shows |
 |---|---|
-| Dashboard | Live next-day risk (or any past date): district map, ranked district list, key numbers, active MetMalaysia warnings, the official 7-day forecast and 60-day rain, river flow and risk for one district |
+| Dashboard | Live next-day risk (or any past date): district map, ranked district list, key numbers, active MetMalaysia warnings, JPS river stations at Alert or above, latest flood and heavy-rain news (Google News, refreshed every 30 min), the official 7-day forecast and 60-day rain, river flow and risk for one district |
 | Flood events | Dec 2014 and Dec 2021 replays: animated map, district-by-day risk timeline, results per district |
 | Model results | Accuracy against baselines (RQ2), fair testing and cross-coast transfer (RQ3), flood drivers and ablation (RQ1), full tables |
 | Data explorer | Rain and river series, flood calendar, monsoon seasonality, flood days vs normal days, district profiles |
@@ -112,11 +112,12 @@ Any Gemini key works (`AIza…` or the newer `AQ.…` format). The app tries the
 second. Whichever service the key's Google Cloud project has enabled will answer. `GEMINI_USE_VERTEX = true` or `false`
 in secrets forces one of them.
 
-Models: the app tries `GEMINI_MODEL` (if set), then `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`, `gemini-3.6-flash`
+Models: the app tries `GEMINI_MODEL` (if set), then `gemini-3.1-flash-lite`, `gemini-3.5-flash-lite`, `gemini-3.6-flash`
 and `gemini-3.5-flash`. Answers stream word by word.
 - A model that is busy (503), over the free per-minute quota (429) or slow (25 s) is skipped for the next one.
 - A retired model is replaced by the one Google suggests, or by the newest Flash model the key can use.
-- In November 2026 tests, flash-lite started answering in 1-3 s, while full Flash models took 17 s or timed out and hit
+- On 19 Nov 2026, gemini-3.1-flash-lite answered in 1-3 s (2.1 s on the live site), gemini-3.5-flash-lite in 6-18 s, and the full Flash models timed out or were overloaded. Re-check with `python scripts/time_models.py`.
+- Earlier tests: full Flash models took 17 s or timed out and hit
   the free quota after a few questions.
 
 **Limits:** 30 questions per visitor session, short answers, and the last 10 messages are kept as context.

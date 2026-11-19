@@ -38,8 +38,10 @@ FEED_QUERIES = [
      'Selangor OR "Kuala Lumpur" OR "Shah Alam" OR Klang)', "en")]
 
 FLASH = re.compile(r"flash flood|banjir kilat", re.I)
-FLOOD = re.compile(r"flood|banjir|air naik|evacuat|dipindahkan|mangsa|inundat|submerged|waterlogged|dinaiki air|"
-                   r"ditenggelami|\bpps\b|pusat pemindahan|relief cent", re.I)
+# the headline itself must be about water: "mangsa" (victim), "PPS" or "evacuated" alone also appear in scam,
+# fire and crime stories
+FLOOD = re.compile(r"flood|banjir|air naik|inundat|submerged|waterlogged|dinaiki air|ditenggelami|tenggelam|"
+                   r"bah\b|limpah|overflow", re.I)
 RAIN = re.compile(r"heavy rain|downpour|thunderstorm|hujan lebat|ribut petir|amaran hujan|rain warning|monsoon|"
                   r"monsun|tengkujuh", re.I)
 # a flood that actually happened (used for the review list in daily_update.py)
@@ -181,13 +183,186 @@ def outlet_items(name, url):
             for it in root.iter("item")]
 
 
-def _all_raw(days):
-    """Google News searches plus the outlet feeds, fetched in parallel; a source that fails is skipped."""
+# ------------------------------------------------------------------------------ Bing News (real links + photos)
+# Bing's public news RSS gives the article's real address and, for most stories, a photo.
+BING_QUERIES = ["banjir Selangor", "banjir kilat Shah Alam", "banjir Klang", "banjir Kuala Lumpur",
+                "banjir Kelantan", "banjir Terengganu", "hujan lebat Selangor", "flash flood Klang",
+                "flash flood Kuala Lumpur", "flood Kelantan", "flood Terengganu", "heavy rain Selangor"]
+
+
+def _outlet_name(s):
+    """'The Star on MSN' -> 'The Star'; 'https://utusanmelayuplus.com/' -> 'Utusanmelayuplus'."""
+    s = re.sub(r"\s+on MSN$", "", str(s or "").strip())
+    if s.startswith("http") or re.search(r"\.(com|my|net|org|sg)/?$", s):
+        s = re.sub(r"^https?://(www\.)?", "", s).split("/")[0].split(".")[0].capitalize()
+    return {"Utusanmelayuplus": "Utusan Melayu Plus", "Trdi": "TRDI", "NST Online": "NST",
+            "The Sun Malaysia": "The Sun", "Ecentral": "eCentral"}.get(s, s)
+
+
+def bing_search(query):
+    from urllib.parse import parse_qs, urlparse
+    r = requests.get("https://www.bing.com/news/search", params={"q": query, "format": "rss", "cc": "MY"},
+                     headers=UA, timeout=15)
+    root = ET.fromstring(r.content)
+    out = []
+    for it in root.iter("item"):
+        link = it.findtext("link") or ""
+        real = parse_qs(urlparse(link).query).get("url", [link])[0]
+        img, src = None, ""
+        for el in it:
+            tag = el.tag.lower()
+            if tag.endswith("image"):
+                img = next((c.text for c in el.iter() if c.tag.lower().endswith("url") and c.text), None) \
+                    or (el.text or "").strip() or None
+            elif tag.endswith("source"):
+                src = el.text or ""
+        if img and img.startswith("http://"):
+            img = "https://" + img[len("http://"):]
+        site = re.match(r"https?://[^/]+", real)
+        out.append(dict(headline=(it.findtext("title") or "").strip(), outlet=_outlet_name(src),
+                        published=_when(it.findtext("pubDate")), link=real, image=img,
+                        summary=_summary(it), site=site.group(0) if site else ""))
+    return out
+
+
+# ------------------------------------------------------------------------------ article share photo
+_PHOTO_CACHE = {}          # article URL -> photo URL or "" (kept for the life of the app process)
+
+
+def share_photo(url):
+    """The photo an article shows when shared (its og:image / twitter:image), read from the public page."""
+    if url in _PHOTO_CACHE:
+        return _PHOTO_CACHE[url] or None
+    photo = ""
+    if url.startswith("http") and "news.google.com" not in url:
+        try:
+            html = requests.get(url, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                                                            "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36"},
+                                timeout=8).text[:400_000]
+            for pat in (r'<meta[^>]+property=["\']og:image(?::secure_url)?["\'][^>]*content=["\']([^"\']+)',
+                        r'<meta[^>]+content=["\']([^"\']+)["\'][^>]*property=["\']og:image',
+                        r'<meta[^>]+name=["\']twitter:image(?::src)?["\'][^>]*content=["\']([^"\']+)'):
+                m = re.search(pat, html, re.I)
+                if m and m.group(1).startswith("http"):
+                    photo = m.group(1).replace("&amp;", "&")
+                    break
+        except Exception:
+            pass
+    _PHOTO_CACHE[url] = photo
+    return photo or None
+
+
+_FIND_CACHE = {}           # headline -> (real link, photo, summary) found on Bing News, or None
+
+
+def _key(h, n=45):
+    return re.sub(r"\W+", " ", str(h).lower()).strip()[:n]
+
+
+def _words(h):
+    h = re.sub(r"\s*[|–-]\s*[^|–-]{2,40}$", "", str(h))            # " | Sinar Harian", " - Astro Awani"
+    return set(w for w in re.findall(r"[a-z0-9]+", h.lower()) if len(w) > 2)
+
+
+def find_article(headline):
+    """A Google News story's real article on Bing News (same headline, allowing small differences such as an
+    outlet suffix or a shortened title): real link, photo and summary."""
+    if headline in _FIND_CACHE:
+        return _FIND_CACHE[headline]
+    hit, best = None, 0.0
+    try:
+        w = _words(headline)
+        q = re.sub(r"\s*[|]\s*[^|]{2,40}$", "", headline)[:150]
+        for it in bing_search(q):
+            v = _words(it["headline"])
+            score = len(w & v) / max(1, min(len(w), len(v)))       # share of the shorter title's words
+            if score > best and score >= 0.8:
+                best, hit = score, (it["link"], it["image"], it["summary"])
+    except Exception:
+        hit = None
+    _FIND_CACHE[headline] = hit
+    return hit
+
+
+# ------------------------------------------------------------------------------ background refresh
+# Collecting the feed (about 25 sources plus photo lookups) takes 10-30 s, so the app keeps the latest feed in
+# memory and a background thread refreshes it every 20 minutes; pages read it instantly.
+import threading  # noqa: E402
+
+_FEED = {"data": None, "at": None}
+_LOCK = threading.Lock()
+_STARTED = threading.Event()
+REFRESH_MINUTES = 20
+
+
+def refresh():
+    with _LOCK:
+        f = latest()
+        if len(f):
+            _FEED.update(data=f, at=pd.Timestamp.now(tz=TZ).tz_localize(None))
+
+
+def _loop():
+    while True:
+        try:
+            refresh()
+        except Exception:
+            pass
+        time.sleep(REFRESH_MINUTES * 60)
+
+
+def start_background():
+    if not _STARTED.is_set():
+        _STARTED.set()
+        threading.Thread(target=_loop, daemon=True, name="news-refresh").start()
+
+
+def get_feed(wait=True):
+    """The latest feed and when it was collected. Starts the background refresher; if nothing has been collected
+    yet and wait is True, waits for the first collection."""
+    start_background()
+    if _FEED["data"] is None and wait:
+        with _LOCK:                       # the background thread holds the lock while it collects
+            pass
+        if _FEED["data"] is None:
+            refresh()
+    return _FEED["data"], _FEED["at"]
+
+
+def add_photos(f, limit=40):
+    """Give every story a real link and a photo where one exists: Google News stories are looked up on Bing News
+    by headline, then any story still without a photo gets its article's share photo (in parallel)."""
     from concurrent.futures import ThreadPoolExecutor
-    jobs = [(search, (q, lang, days)) for q, lang in FEED_QUERIES] + \
-           [(outlet_items, (n, u)) for n, u in OUTLET_FEEDS]
+    g = f.index[f.link.astype(str).str.contains("news.google.com")][:limit]
+    if len(g):
+        with ThreadPoolExecutor(max_workers=10) as ex:
+            found = list(ex.map(find_article, f.loc[g, "headline"]))
+        for i, hit in zip(g, found):
+            if hit:
+                link, img, summ = hit
+                f.at[i, "link"] = link
+                f.at[i, "site"] = (re.match(r"https?://[^/]+", link) or [""])[0]
+                if img and not isinstance(f.at[i, "image"], str):
+                    f.at[i, "image"] = img
+                if summ and not f.at[i, "summary"]:
+                    f.at[i, "summary"] = summ
+    need = f.index[f.image.isna() & f.link.astype(str).str.startswith("http")
+                   & ~f.link.astype(str).str.contains("news.google.com")][:limit]
+    if len(need):
+        with ThreadPoolExecutor(max_workers=10) as ex:
+            photos = list(ex.map(share_photo, f.loc[need, "link"]))
+        f.loc[need, "image"] = photos
+    return f
+
+
+def _all_raw(days):
+    """Bing News, Google News and the outlet feeds, fetched in parallel; a source that fails is skipped."""
+    from concurrent.futures import ThreadPoolExecutor
+    jobs = [(bing_search, (q,)) for q in BING_QUERIES] + \
+           [(outlet_items, (n, u)) for n, u in OUTLET_FEEDS] + \
+           [(search, (q, lang, days)) for q, lang in FEED_QUERIES]
     rows = []
-    with ThreadPoolExecutor(max_workers=8) as ex:
+    with ThreadPoolExecutor(max_workers=12) as ex:
         for fut in [ex.submit(f, *a) for f, a in jobs]:
             try:
                 rows += fut.result(timeout=25)
@@ -218,9 +393,10 @@ def latest(days=2, limit=60):
     if not feed:
         return pd.DataFrame(columns=cols)
     f = pd.DataFrame(feed)[cols]
-    f["key"] = f.headline.str.lower().str.replace(r"\W+", " ", regex=True).str.strip()
-    # the same story from Google News and from the outlet's own feed: keep the copy with a photo
-    f["has_img"] = f.image.notna()
-    f = f.sort_values(["has_img", "published"], ascending=False).drop_duplicates("key")
-    f = f.sort_values("published", ascending=False).drop(columns=["key", "has_img"])
-    return f.head(limit).reset_index(drop=True)
+    f["outlet"] = f.outlet.map(_outlet_name)
+    # the same story from several sources (titles can be cut short): keep the copy with a photo and a real link
+    f["key"] = f.headline.str.lower().str.replace(r"\W+", " ", regex=True).str.strip().str[:60]
+    f["rank"] = f.image.notna().astype(int) * 2 + (~f.link.astype(str).str.contains("news.google.com")).astype(int)
+    f = f.sort_values(["rank", "published"], ascending=False).drop_duplicates("key")
+    f = f.sort_values("published", ascending=False).drop(columns=["key", "rank"]).head(limit).reset_index(drop=True)
+    return add_photos(f)

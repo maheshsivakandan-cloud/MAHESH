@@ -203,6 +203,12 @@ a.nf-item {{grid-template-columns: 168px minmax(0, 1fr); gap: 18px; padding: 16p
 a.nf-item:hover .nf-head, a.nf-lead:hover .nf-lead-head {{text-decoration: underline;}}
 .nf-sum {{color: #475467; font-size: 0.88rem; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 2;
          -webkit-box-orient: vertical; overflow: hidden;}}
+.nf-more {{margin-top: 22px;}}
+.nf-more h4 {{font-size: 0.8rem; text-transform: uppercase; letter-spacing: .06em; color: {MUTED}; margin: 0 0 4px;}}
+a.nf-line {{display: block; padding: 10px 0; border-bottom: 1px solid {LINE}; text-decoration: none !important;
+           color: inherit !important; line-height: 1.45;}}
+.nf-line-head {{font-weight: 600; color: {INK}; font-size: 0.93rem;}}
+a.nf-line:hover .nf-line-head {{text-decoration: underline;}}
 .nf-side h4 {{font-size: 0.8rem; text-transform: uppercase; letter-spacing: .06em; color: {MUTED}; margin: 0 0 8px;}}
 .nf-chip {{display: inline-block; border: 1px solid {LINE}; border-radius: 999px; padding: 3px 10px;
           font-size: 0.8rem; margin: 0 6px 6px 0; color: #344054;}}
@@ -380,19 +386,17 @@ NEWS_COLS = ["headline", "outlet", "published", "link", "image", "summary", "sit
              "state"]
 
 
-@st.cache_data(ttl=1800, show_spinner=False)
-def _flood_news(schema):
+def flood_news(wait=True):
+    """Live flood, flash-flood and heavy-rain stories for the study area. news.py refreshes them in a background
+    thread every 20 minutes, so this returns at once (except for the very first visit after the app starts)."""
     try:
-        return news.latest()
+        f, _ = news.get_feed(wait=wait)
     except Exception:
         return None
-
-
-def flood_news():
-    """Live flood, flash-flood and heavy-rain stories for the study area (cached 30 minutes). The column list is
-    part of the cache key, so a copy cached by an older version of the app is never reused."""
-    f = _flood_news(",".join(NEWS_COLS))
     return None if f is None else f.reindex(columns=NEWS_COLS)
+
+
+news.start_background()          # begin collecting the news as soon as the app starts, whatever page is opened
 
 
 NEWS_TAG = {"Flash flood": "flash", "Flood": "flood", "Heavy rain": "rain"}
@@ -421,6 +425,16 @@ def _picture(r, cls):
     logo = (f'<img src="https://www.google.com/s2/favicons?domain={_h.escape(dom)}&sz=64" alt="" loading="lazy">'
             if dom else "")
     return f'<div class="{cls} nf-tile">{logo}<span>{_h.escape(r.outlet)}</span></div>'
+
+
+def _headline(r):
+    """Compact text row for a story without a photo."""
+    import html as _h
+    place = _place(r)
+    return (f'<a class="nf-line" href="{_h.escape(str(r.link))}" target="_blank" rel="noopener">'
+            f'<span class="tag tag-{NEWS_TAG[r.kind]}">{r.kind}</span><span class="nf-line-head">'
+            f'{_h.escape(r.headline)}</span><span class="nf-meta"> · {_h.escape(r.outlet)} · {_ago(r.published)}'
+            f'{" · " + _h.escape(place) if place else ""}</span></a>')
 
 
 def _story(r, lead=False):
@@ -1115,7 +1129,7 @@ period, so it shows what the model would have predicted without knowing the outc
 def chat_dialog():
     f, _ = live_outlook()
     official_info = {"warnings": met_warnings(), "forecasts": met_forecasts_all(), "rivers": river_now(),
-                     "news": flood_news()}
+                     "news": flood_news(wait=False)}           # never make the assistant wait for the news
     chat.render(PRED, T, CFG, f, FEATURE_LABEL, official_info, hist=HIST)
 
 
@@ -1125,7 +1139,7 @@ with st.container(key="askbar"):
 
 def page_news():
     title("Flood news", "Floods, flash floods and heavy rain in Kelantan, Terengganu, Selangor and Kuala Lumpur")
-    with st.spinner("Loading the latest stories…"):
+    with st.spinner("Collecting the latest stories (first visit after a restart takes about 30 seconds)…"):
         feed = flood_news()
     if feed is None or not len(feed):
         st.markdown('<div class="banner">News feeds are not answering right now. Please try again shortly.</div>',
@@ -1149,12 +1163,16 @@ def page_news():
         if not len(f):
             st.markdown("No stories match these filters in the last 2 days.")
         else:
-            lead_ix = next((i for i, r in f.head(6).iterrows() if isinstance(r.image, str) and r.image), f.index[0])
-            rest = f.drop(index=lead_ix)
-            st.html(_story(f.loc[lead_ix], lead=True) + "".join(_story(r) for _, r in rest.head(24).iterrows()))
-            if len(rest) > 24:
-                with st.expander(f"{len(rest) - 24} older stories"):
-                    st.html("".join(_story(r) for _, r in rest.iloc[24:].iterrows()))
+            has_img = f.image.apply(lambda v: isinstance(v, str) and v.startswith("http"))
+            pics, plain = f[has_img], f[~has_img]
+            if len(pics):
+                st.html(_story(pics.iloc[0], lead=True) + "".join(_story(r) for _, r in pics.iloc[1:25].iterrows()))
+                if len(pics) > 25:
+                    with st.expander(f"{len(pics) - 25} older stories"):
+                        st.html("".join(_story(r) for _, r in pics.iloc[25:].iterrows()))
+            if len(plain):
+                st.html('<div class="nf-more"><h4>More headlines</h4>' +
+                        "".join(_headline(r) for _, r in plain.iterrows()) + "</div>")
     with side, card("newsside"):
         counts = feed.kind.value_counts()
         places = pd.Series([p for u in feed.unit_ids.dropna() for p in str(u).split(";") if p]).value_counts()
@@ -1170,9 +1188,12 @@ def page_news():
                     '<a href="https://www.met.gov.my" target="_blank">MetMalaysia</a> · weather warnings<br>'
                     '<a href="https://portalbencana.nadma.gov.my" target="_blank">NADMA Portal Bencana</a> · disasters'
                     '</div></div>', unsafe_allow_html=True)
-    st.markdown('<div class="small" style="margin-top:14px">Stories from Malaysian news outlets (their own feeds and '
-                'Google News), last 2 days, refreshed every 30 minutes. Photos and summaries belong to the outlets. '
-                'Not verified by this project; follow official sources for safety.</div>', unsafe_allow_html=True)
+    at = news.get_feed(wait=False)[1]
+    st.markdown('<div class="small" style="margin-top:14px">Stories from Malaysian news outlets (their own feeds, '
+                'Bing News and Google News), last 2 days, refreshed every 20 minutes'
+                f'{f" (last update {at:%d %b, %H:%M})" if at is not None else ""}. Photos and summaries belong to the '
+                'outlets. Not verified by this project; follow official sources for safety.</div>',
+                unsafe_allow_html=True)
 
 
 nav = st.navigation([st.Page(page_dashboard, title="Dashboard", default=True, url_path="dashboard"),

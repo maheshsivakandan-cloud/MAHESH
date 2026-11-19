@@ -148,7 +148,7 @@ redeploys by itself. You can also start it by hand from the repository's **Actio
   (`tests/test_daily.py`).
 - Flood days from 2025 come from the reviewed report list. JPS river levels are shown and logged, but not counted as flood days.
 - The live dashboard also reads JPS river levels directly, every 15 minutes, so it never depends on the scheduled job or on any personal computer.
-- JKM InfoBencana (relief centres) does not answer cloud servers, so it is not used. `python daily_update.py jkm` still works from a Malaysian connection.
+- JKM InfoBencana (relief centres) does not answer cloud servers, so it is not used.
 - The dashboard's **Past date** picker, the assistant's lookup tools and the Flood events page all use this data.
 
 ## Proposal variables tested but not used

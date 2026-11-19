@@ -2,7 +2,7 @@
 Daily data update, run by .github/workflows/daily-update.yml (twice a day) or by hand:
 
     python daily_update.py            # jps and weather
-    python daily_update.py weather    # or: jps, jkm
+    python daily_update.py weather    # or: jps
 
 1. weather  Observed rain, river flow and weather for every district-day from 1 Jan 2025 to yesterday, scored with
             the final XGBoost model (the model is NOT retrained). Rain, wind, temperature and humidity are ERA5 from
@@ -10,22 +10,18 @@ Daily data update, run by .github/workflows/daily-update.yml (twice a day) or by
             recent days use Open-Meteo's forecast-model analysis until ERA5 replaces them on a later run. River flow
             is GloFAS. Satellite rain is not available, so forecast rain stands in for it (as on the live page).
             -> app_data/daily_raw_since_2025.csv (raw weather), app_data/daily_since_2025.csv (features + risk)
-2. jkm      Snapshot of flood relief centres (PPS) open now, by district, from the public JKM InfoBencana page.
-            An open relief centre in a study district counts as an official flood signal for that day.
-            -> app_data/jkm_relief_centres.csv (one row per date and district, appended)
+2. jps      Official JPS river levels for the study districts, logged each run.
+            -> app_data/jps_river_status.csv (one row per run and district, appended)
 
 Nothing personal is sent: plain GET requests with a generic user agent.
 """
-import io
 import json
-import re
 import sys
 import time
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
-import requests
 
 from live import FLOOD_URL, FORECAST_URL, RAW_COLS, TZ, _get, features_from_raw, hourly_maxima, score
 
@@ -35,16 +31,8 @@ ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
 START = pd.Timestamp("2025-01-01")
 WARMUP = pd.Timestamp("2024-11-15")          # rolling sums need 30 days of history before 1 Jan 2025
 ERA5_LAG_DAYS = 6
-UA = {"User-Agent": "Mozilla/5.0 (flood-research-dashboard)"}
 RAW_FILE, DAILY_FILE = APP / "daily_raw_since_2025.csv", APP / "daily_since_2025.csv"
-JKM_FILE = APP / "jkm_relief_centres.csv"
 JPS_FILE = APP / "jps_river_status.csv"
-JKM_URL = "https://infobencanajkmv2.jkm.gov.my/landing/index.php?b=0&a=0"
-
-DISTRICT_IDS = {"kota bharu": "K01", "kota baharu": "K01", "pasir mas": "K02", "tanah merah": "K03",
-                "machang": "K04", "kuala krai": "K05", "gua musang": "K06", "kuala terengganu": "T01",
-                "hulu terengganu": "T02", "dungun": "T03", "besut": "T04", "klang": "W01", "petaling": "W02",
-                "kuala lumpur": "W03", "gombak": "W04", "hulu langat": "L01", "sepang": "L02", "kuala langat": "L03"}
 
 
 def today_myt():
@@ -121,7 +109,7 @@ def fetch_flow(a, z):
 
 
 def flood_days():
-    """Known flood days by district: verified 2024 days from the dataset, 2025-26 reports, JKM relief centres."""
+    """Known flood days by district: verified 2024 days from the dataset, 2025-26 reports."""
     out = []
     pred = pd.read_csv(APP / "predictions.csv", usecols=["date", "unit_id", "flood"], parse_dates=["date"])
     out.append(pred[(pred.flood == 1) & (pred.date >= "2024-01-01")].assign(flood_source="verified record")
@@ -132,10 +120,6 @@ def flood_days():
         r = r.assign(date=r.report_dates.astype(str).str.split(";")).explode("date")
         out.append(pd.DataFrame({"date": pd.to_datetime(r.date), "unit_id": r.unit_id,
                                  "flood_source": "flood report"}))
-    if JKM_FILE.exists():
-        j = pd.read_csv(JKM_FILE, parse_dates=["date"])
-        j = j[j.disaster.str.lower().str.contains("banjir") & j.unit_id.notna()]
-        out.append(j.assign(flood_source="JKM relief centre open")[["date", "unit_id", "flood_source"]])
     f = pd.concat(out, ignore_index=True)
     return f.groupby(["date", "unit_id"]).flood_source.agg(lambda s: "; ".join(sorted(set(s)))).reset_index()
 
@@ -189,40 +173,7 @@ def update_weather():
           f"{int(f.flood.sum())} flood days, {int((f.weather_source != 'era5').sum())} awaiting ERA5")
 
 
-# ============================================================================== 2. JKM relief centres
-def _norm(s):
-    return re.sub(r"\s+", " ", str(s)).strip().lower()
-
-
-def update_jkm():
-    html = requests.get(JKM_URL, headers=UA, timeout=20).text
-    tables = [t for t in pd.read_html(io.StringIO(html)) if "DAERAH" in [str(c).upper() for c in t.columns]]
-    if not tables:
-        raise RuntimeError("JKM page layout changed: district table not found")
-    t = tables[0]
-    t.columns = [str(c).strip().lower() for c in t.columns]
-    t = t[t.bencana.astype(str).str.upper() != "JUMLAH"]
-    stamp = re.search(r"Dikemaskini pada ([^<]+?)\s*<", html)
-    snap = pd.DataFrame({
-        "date": today_myt(), "checked_at": pd.Timestamp.now(tz=TZ).strftime("%Y-%m-%d %H:%M"),
-        "jkm_updated": stamp.group(1).strip() if stamp else "", "disaster": t.bencana.astype(str),
-        "state": t.negeri.astype(str), "district": t.daerah.astype(str),
-        "relief_centres": pd.to_numeric(t.pps, errors="coerce"), "families": pd.to_numeric(t.keluarga, errors="coerce"),
-        "evacuees": pd.to_numeric(t.mangsa, errors="coerce")})
-    kl = snap.state.map(_norm).str.contains("kuala lumpur")
-    snap["unit_id"] = np.where(kl, "W03", snap.district.map(_norm).map(DISTRICT_IDS))
-    old = pd.read_csv(JKM_FILE, parse_dates=["date"]) if JKM_FILE.exists() else pd.DataFrame()
-    allr = pd.concat([old, snap], ignore_index=True)
-    # keep the largest snapshot per date, disaster and district (the job runs twice a day)
-    allr = (allr.sort_values("evacuees").drop_duplicates(["date", "disaster", "state", "district"], keep="last")
-            .sort_values(["date", "state", "district"]))
-    allr.to_csv(JKM_FILE, index=False)
-    hit = snap[snap.unit_id.notna() & snap.disaster.str.lower().str.contains("banjir")]
-    print(f"  JKM: {len(snap)} districts with open relief centres, {len(hit)} in the study area "
-          f"({', '.join(hit.district) or 'none'}); JKM updated {snap.jkm_updated.iloc[0] if len(snap) else '?'}")
-
-
-# ============================================================================== 3. JPS river levels
+# ============================================================================== 2. JPS river levels
 def update_jps():
     """Log official JPS river levels: one row per study district per run (stations reporting, how many at Alert or
     above, the worst station), plus every station at Alert or above."""
@@ -248,14 +199,12 @@ def update_jps():
 
 def main():
     args = sys.argv[1:]
-    # jkm is not in the default list: the JKM site does not answer cloud servers (run "python daily_update.py jkm"
-    # from a Malaysian connection if needed)
     steps = args or ["jps", "weather"]
     failed = []
     for s in steps:
         print(f"[{s}]", flush=True)
         try:
-            {"weather": update_weather, "jkm": update_jkm, "jps": update_jps}[s]()
+            {"weather": update_weather, "jps": update_jps}[s]()
         except Exception as e:                  # one failing source must not stop the others
             print(f"  FAILED: {e}")
             failed.append(s)

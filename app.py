@@ -408,7 +408,7 @@ def page_dashboard():
             st_ = T["daily_status"]
             c2.markdown(f'<div class="small">From 2025: observed rain and river flow, updated twice a day'
                         f'{" (last " + st_["last_run"] + ")" if st_.get("last_run") else ""}. Flood marks come from '
-                        f'dated reports and JKM relief centres.</div>', unsafe_allow_html=True)
+                        f'dated, reviewed flood reports.</div>', unsafe_allow_html=True)
     cur["state"] = cur.unit_id.map(STATE)
     cur["flow"] = cur.discharge_ratio_to_median
 

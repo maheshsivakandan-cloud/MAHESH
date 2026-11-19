@@ -317,7 +317,7 @@ def make_tools(pred, events, recent=None):
         """Daily data for one study district between two dates (YYYY-MM-DD, at most 92 days, from 2010 up to
         yesterday): rain (mm), 7-day rain (mm), river flow (m3/s), river flow vs normal, whether a flood was
         reported that day, and the model's next-day risk index and level. From 2025 the data is observed weather
-        updated twice a day, and flood days come from dated reports and JKM relief centres."""
+        updated twice a day, and flood days come from dated, reviewed flood reports."""
         d = _district(district)
         if d is None:
             return {"error": f"Unknown district. Choose one of: {', '.join(names)}"}

@@ -17,6 +17,7 @@ import plotly.io as pio
 import streamlit as st
 
 import chat
+import news
 import official
 from live import build_outlook, risk_index, risk_level
 
@@ -181,6 +182,16 @@ h1, h2, h3 {{letter-spacing: -0.02em; color: {INK};}}
 .flag {{display: inline-block; background: #ECFDF3; color: #067647; border-radius: 999px; padding: 2px 10px;
         font-size: 0.75rem; font-weight: 600;}}
 .small {{color: {FAINT}; font-size: 0.78rem;}}
+.news {{display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px;}}
+.news-item {{padding: 10px 0; border-bottom: 1px solid {LINE};}}
+.news-item a {{color: {INK}; text-decoration: none; font-weight: 600; font-size: 0.9rem; line-height: 1.35;}}
+.news-item a:hover {{text-decoration: underline;}}
+.news-item .meta {{color: {MUTED}; font-size: 0.76rem; margin-top: 3px;}}
+.tag {{display: inline-block; border-radius: 999px; padding: 1px 8px; font-size: 0.7rem; font-weight: 600;
+       margin-right: 6px; vertical-align: 1px;}}
+.tag-flash {{background: #FEE4E2; color: #B42318;}} .tag-flood {{background: #FEF0C7; color: #B54708;}}
+.tag-rain {{background: #E0F2FE; color: #026AA2;}}
+@media (max-width: 640px) {{ .news {{grid-template-columns: 1fr;}} }}
 </style>""", unsafe_allow_html=True)
 
 
@@ -341,6 +352,43 @@ def river_now():
         return None
 
 
+@st.cache_data(ttl=1800, show_spinner=False)
+def flood_news():
+    """Live flood, flash-flood and heavy-rain headlines for the study area (Google News, cached 30 minutes)."""
+    try:
+        return news.latest()
+    except Exception:
+        return None
+
+
+def news_card(feed, n=8):
+    """Latest headlines as a two-column list with a type tag, outlet and age; the rest in an expander."""
+    import html as _h
+    names = PRED.drop_duplicates("unit_id").set_index("unit_id").district
+    now = pd.Timestamp.now(tz="Asia/Kuala_Lumpur").tz_localize(None)
+
+    def ago(t):
+        m = int((now - t).total_seconds() // 60)
+        return f"{m} min ago" if m < 60 else f"{m // 60} h ago" if m < 24 * 60 else f"{t:%d %b}"
+
+    def items(rows):
+        tag = {"Flash flood": "flash", "Flood": "flood", "Heavy rain": "rain"}
+        return "".join(
+            f'<div class="news-item"><span class="tag tag-{tag[r.kind]}">{r.kind}</span>'
+            f'<a href="{_h.escape(str(r.link))}" target="_blank" rel="noopener">{_h.escape(r.headline)}</a>'
+            f'<div class="meta">{_h.escape(r.outlet)} · {ago(r.published)}'
+            f'{" · " + names.get(r.unit_id, "") if isinstance(r.unit_id, str) else (" · " + r.state if isinstance(r.state, str) else "")}'
+            f'</div></div>' for _, r in rows.iterrows())
+
+    st.markdown(f'<div class="news">{items(feed.head(n))}</div>', unsafe_allow_html=True)
+    if len(feed) > n:
+        with st.expander(f"{len(feed) - n} more headlines"):
+            st.markdown(f'<div class="news">{items(feed.iloc[n:])}</div>', unsafe_allow_html=True)
+    st.markdown('<div class="small" style="margin-top:8px">Headlines from Malaysian news outlets via Google News, '
+                'last 2 days, refreshed every 30 minutes. Not verified by this project; follow official sources '
+                'for safety.</div>', unsafe_allow_html=True)
+
+
 @st.cache_data(ttl=3 * 3600, show_spinner=False)
 def met_forecasts_all():
     try:
@@ -463,6 +511,15 @@ def page_dashboard():
     with right, card("list"):
         section("Districts", "Risk index 0–100. 50 = the model's alarm point.")
         district_list(cur)
+
+    if mode == "Live":
+        feed = flood_news()
+        if feed is not None and len(feed):
+            st.write("")
+            with card("newsfeed"):
+                section("Latest news: floods and heavy rain",
+                        "Kelantan, Terengganu, Selangor and Kuala Lumpur, newest first")
+                news_card(feed)
 
     st.write("")
     with card("detail"):
@@ -1017,7 +1074,8 @@ period, so it shows what the model would have predicted without knowing the outc
 @st.dialog("Flood assistant", width="large")
 def chat_dialog():
     f, _ = live_outlook()
-    official_info = {"warnings": met_warnings(), "forecasts": met_forecasts_all(), "rivers": river_now()}
+    official_info = {"warnings": met_warnings(), "forecasts": met_forecasts_all(), "rivers": river_now(),
+                     "news": flood_news()}
     chat.render(PRED, T, CFG, f, FEATURE_LABEL, official_info, hist=HIST)
 
 

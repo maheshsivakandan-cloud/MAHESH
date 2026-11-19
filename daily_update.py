@@ -33,6 +33,7 @@ import numpy as np
 import pandas as pd
 import requests
 
+import news
 from live import FLOOD_URL, FORECAST_URL, RAW_COLS, TZ, _get, features_from_raw, hourly_maxima, score
 
 HERE = Path(__file__).resolve().parent
@@ -51,28 +52,6 @@ DISTRICT_IDS = {"kota bharu": "K01", "kota baharu": "K01", "pasir mas": "K02", "
                 "machang": "K04", "kuala krai": "K05", "gua musang": "K06", "kuala terengganu": "T01",
                 "hulu terengganu": "T02", "dungun": "T03", "besut": "T04", "klang": "W01", "petaling": "W02",
                 "kuala lumpur": "W03", "gombak": "W04", "hulu langat": "L01", "sepang": "L02", "kuala langat": "L03"}
-# places named in headlines -> district (Klang Valley / Lembah Klang are removed before matching)
-NEWS_PLACES = {
-    "K01": ["kota bharu", "kota baharu"], "K02": ["pasir mas", "rantau panjang"], "K03": ["tanah merah"],
-    "K04": ["machang"], "K05": ["kuala krai"], "K06": ["gua musang"], "T01": ["kuala terengganu"],
-    "T02": ["hulu terengganu", "kuala berang"], "T03": ["dungun"], "T04": ["besut", "jerteh"],
-    "W01": ["klang", "kapar"], "W02": ["petaling", "shah alam", "subang", "puchong", "kelana jaya", "sri muda",
-                                       "i-city", "sungai buloh", "seksyen 13", "section 13"],
-    "W03": ["kuala lumpur", "kuchai lama", "segambut", "kepong", "setapak", "wangsa maju", "sentul", "bangsar",
-            "jalan tun razak", "jalan loke yew", "kampung baru", "dbkl"],
-    "W04": ["gombak", "rawang", "selayang", "batu caves"], "L01": ["hulu langat", "kajang", "semenyih", "bangi"],
-    "L02": ["sepang", "cyberjaya", "dengkil"], "L03": ["kuala langat", "banting", "jenjarom"]}
-NEWS_QUERIES = [("banjir Kelantan", "ms"), ("banjir Terengganu", "ms"), ("banjir kilat Selangor", "ms"),
-                ("banjir kilat Kuala Lumpur", "ms"), ("banjir Shah Alam", "ms"), ("banjir Klang", "ms"),
-                ("flood Kelantan", "en"), ("flood Terengganu", "en"), ("flash flood Selangor", "en"),
-                ("flash flood Kuala Lumpur", "en"), ("flash flood Shah Alam", "en"), ("flash flood Klang", "en")]
-IMPACT = re.compile(r"flash flood|floods? hit|flooded|flooding|evacuat|inundat|submerged|waterlogged|relief cent|"
-                    r"victims|banjir kilat|dinaiki air|mangsa|dipindahkan|terjejas|ditenggelami|\bpps\b|"
-                    r"pusat pemindahan|dilanda banjir|landa banjir", re.I)
-NOT_EVENT = re.compile(r"diramal|ramalan|berisiko|risiko|bersedia|siap ?siaga|persiapan|kesiapsiagaan|forecast|"
-                       r"\brisk|prepar|belanjawan|budget|projek|project|mitigasi|mitigation|hotspot|titik banjir|"
-                       r"\b2014\b|\b2021\b|anniversary|insurance|insurans|bekalan|supplies|psikolog|latihan|drill",
-                       re.I)
 
 
 def today_myt():
@@ -275,43 +254,33 @@ def update_jps():
 
 
 # ============================================================================== 3. news candidates
-def match_district(title):
-    t = re.sub(r"klang valley|lembah klang|greater kl", " ", title.lower())
-    for u, places in NEWS_PLACES.items():
-        if any(re.search(rf"\b{re.escape(p)}\b", t) for p in places):
-            return u
-    return None
+PLACE_OR = ('("Shah Alam" OR Klang OR Petaling OR Subang OR Kajang OR "Hulu Langat" OR "Kota Bharu" OR "Pasir Mas" '
+            'OR "Kuala Krai" OR "Gua Musang" OR "Tanah Merah" OR Machang OR Dungun OR Besut OR "Kuala Terengganu" '
+            'OR "Hulu Terengganu" OR Gombak OR Rawang OR Sepang OR Banting OR "Kuala Langat")')
+REVIEW_QUERIES = news.FEED_QUERIES + [(f'(banjir OR "banjir kilat") {PLACE_OR}', "ms"),
+                                      (f'(flood OR floods OR "flash flood" OR "flash floods") {PLACE_OR}', "en")]
 
 
 def update_news(days=3):
+    """Flood headlines that name a study district and describe a flood that happened (4 combined searches)."""
     rows = []
-    for q, hl in NEWS_QUERIES:
-        p = {"q": f"{q} when:{days}d", "hl": "en-MY" if hl == "en" else "ms", "gl": "MY", "ceid": f"MY:{hl}"}
-        root = None
-        for attempt in range(3):                # Google answers rapid repeats with an HTML page: wait and retry
-            try:
-                r = requests.get("https://news.google.com/rss/search", params=p, headers=UA, timeout=25)
-                root = ET.fromstring(r.content)
-                break
-            except Exception as e:
-                err = e
-                time.sleep(10 * (attempt + 1))
-        if root is None:
-            print(f"  news query '{q}' failed: {err}")
+    for q, lang in REVIEW_QUERIES:
+        try:
+            items = news.search(q, lang, days)
+        except Exception as e:
+            print(f"  news search failed ({lang}): {e}")
             continue
-        for it in root.iter("item"):
-            title = (it.findtext("title") or "").strip()
-            src = (it.findtext("source") or "").strip()
-            head = title.rsplit(" - ", 1)[0] if src and title.endswith(src) else title
-            u = match_district(head)
-            if not u or not IMPACT.search(head) or NOT_EVENT.search(head):
+        for it in items:
+            head = it["headline"]
+            us = news.match_districts(head)
+            if not us or not news.IMPACT.search(head) or news.NOT_EVENT.search(head):
                 continue
-            pub = parsedate_to_datetime(it.findtext("pubDate")).astimezone(
-                pd.Timestamp.now(tz=TZ).tzinfo) if it.findtext("pubDate") else None
-            rows.append(dict(published=pub.strftime("%Y-%m-%d %H:%M") if pub else "", unit_id=u, headline=head,
-                             outlet=src, link=it.findtext("link"), first_seen=f"{today_myt():%Y-%m-%d}",
-                             status="unconfirmed"))
-        time.sleep(4)
+            pub = it["published"]
+            for u in us:                                    # one row per district named in the headline
+                rows.append(dict(published=pub.strftime("%Y-%m-%d %H:%M") if pub is not None else "", unit_id=u,
+                                 headline=head, outlet=it["outlet"], link=it["link"],
+                                 first_seen=f"{today_myt():%Y-%m-%d}", status="unconfirmed"))
+        time.sleep(3)
     new = pd.DataFrame(rows)
     old = pd.read_csv(NEWS_FILE) if NEWS_FILE.exists() else pd.DataFrame()
     allr = pd.concat([old, new], ignore_index=True)
@@ -319,7 +288,8 @@ def update_news(days=3):
         print("  news: nothing found")
         return
     allr["key"] = allr.headline.str.lower().str.replace(r"\W+", " ", regex=True).str.strip()
-    allr = allr.drop_duplicates("key", keep="first").drop(columns="key")
+    allr = allr.drop_duplicates(["key", "unit_id"], keep="first").drop(columns="key")
+    allr = allr[~allr.outlet.astype(str).str.contains(news.SOCIAL)]
     allr["district"] = allr.unit_id.map(unit_table().district)
     allr = allr.sort_values("published", ascending=False)
     allr.to_csv(NEWS_FILE, index=False)

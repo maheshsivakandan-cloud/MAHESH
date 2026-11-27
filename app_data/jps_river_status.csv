@@ -368,3 +368,20 @@ date,checked_at,unit_id,district,stations,alert_or_above,worst,worst_station,wor
 2026-11-27,2026-11-27 05:48,W02,Petaling (Shah Alam),6,0,Normal,Sg. Bakul di Kg. Budiman,5.87,8.0,
 2026-11-27,2026-11-27 05:48,W03,Kuala Lumpur,45,0,Normal,Empangan Klang (F2),94.75,97.0,
 2026-11-27,2026-11-27 05:48,W04,Gombak,13,0,Normal,Sg. Batu di Saluran Masuk Empangan Batu (F2),104.5,106.0,
+2026-11-27,2026-11-27 16:53,K01,Kota Bharu,3,0,Normal,Sg. Kelantan di Kuala Besar (F1),0.8,1.85,
+2026-11-27,2026-11-27 16:53,K02,Pasir Mas,4,0,Normal,Sg. Golok di Rantau Panjang (F1),6.77,9.0,
+2026-11-27,2026-11-27 16:53,K03,Tanah Merah,4,0,Normal,Sg. Golok di Kg. Jenob (F1),19.32,23.5,
+2026-11-27,2026-11-27 16:53,K04,Machang,1,0,Normal,Sg. Kelantan di Kg. Temangan (F1),10.68,17.5,
+2026-11-27,2026-11-27 16:53,K05,Kuala Krai,7,0,Normal,Sg. Kelantan di Kuala Krai (F1),18.48,25.0,
+2026-11-27,2026-11-27 16:53,K06,Gua Musang,7,0,Normal,Sg. Galas di Kg. Lembaga (F1),82.9,87.9,
+2026-11-27,2026-11-27 16:53,L01,Hulu Langat (Kajang),19,1,Alert,"Sg. Langat di Batu 12, Hulu Langat (F2)",41.45,42.4,"Sg. Langat di Batu 12, Hulu Langat (F2) 41.45 m (Alert, danger 42.40 m)"
+2026-11-27,2026-11-27 16:53,L02,Sepang,6,0,Normal,Sg. Langat di Dengkil,5.63,7.5,
+2026-11-27,2026-11-27 16:53,L03,Kuala Langat (Banting),4,1,Warning,Sg. Langat di Bukit Changgang,3.99,4.2,"Sg. Langat di Bukit Changgang 3.99 m (Warning, danger 4.20 m)"
+2026-11-27,2026-11-27 16:53,T01,Kuala Terengganu,1,0,Normal,Sg. Terengganu di Rumah Pam Pulau Bahagia (F1),0.7,4.0,
+2026-11-27,2026-11-27 16:53,T02,Hulu Terengganu,10,0,Normal,Sg. Peneh di Felda Mengkawang,36.09,38.5,
+2026-11-27,2026-11-27 16:53,T03,Dungun,7,0,Normal,Sg Dungun di Pasir Raja (F2),36.05,38.7,
+2026-11-27,2026-11-27 16:53,T04,Besut,5,0,Normal,Sg. Besut di Jambatan Keruak,32.38,35.0,
+2026-11-27,2026-11-27 16:53,W01,Klang,6,1,Alert,"Sg. Kapar Kechil di Kg. Perepat, Kapar",0.72,1.5,"Sg. Kapar Kechil di Kg. Perepat, Kapar 0.72 m (Alert, danger 1.50 m)"
+2026-11-27,2026-11-27 16:53,W02,Petaling (Shah Alam),8,0,Normal,Sg. Bakul di Kg. Budiman,6.69,8.0,
+2026-11-27,2026-11-27 16:53,W03,Kuala Lumpur,45,1,Alert,Sg. Kerayong di Razak Mansion (F2),27.61,29.5,"Sg. Kerayong di Razak Mansion (F2) 27.61 m (Alert, danger 29.50 m)"
+2026-11-27,2026-11-27 16:53,W04,Gombak,13,0,Normal,Sg. Batu di Saluran Masuk Empangan Batu (F2),104.5,106.0,

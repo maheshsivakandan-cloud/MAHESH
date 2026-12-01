@@ -173,6 +173,10 @@ h1, h2, h3 {{letter-spacing: -0.02em; color: {INK};}}
 .dlist tr:last-child td {{border-bottom: none;}}
 .dname {{font-weight: 600; color: {INK};}}
 .dstate {{color: {FAINT}; font-size: 0.75rem;}}
+.badge {{display: inline-block; margin: 3px 4px 0 0; padding: 0 7px; border: 1px solid; border-radius: 999px;
+  font-size: 0.68rem; font-weight: 600; background: #fff; white-space: nowrap;}}
+.ring {{display: inline-block; width: 11px; height: 11px; border-radius: 50%; border: 3px solid {LEVEL_COLOR["Danger"]};
+  vertical-align: -1px; margin-right: 4px; background: #fff;}}
 .bar {{background: #F2F4F7; border-radius: 999px; height: 6px; width: 100%;}}
 .bar > div {{height: 6px; border-radius: 999px;}}
 .idx {{font-weight: 700; text-align: right; width: 34px; color: {INK};}}
@@ -222,10 +226,29 @@ def chart(fig, **kw):
     st.plotly_chart(fig, width="stretch", config=PC, theme=None, **kw)
 
 
-def district_list(df):
+OFFICIAL_COLOR = {"Danger": LEVEL_COLOR["Danger"], "Warning": LEVEL_COLOR["Warning"], "Alert": "#B54708"}
+
+
+def badges(a):
+    """Small official-alert badges for one district (a row of official_alerts, or None)."""
+    if a is None:
+        return ""
+    out = []
+    if a.river in ("Alert", "Warning", "Danger"):
+        out.append((f"JPS river {a.river}", OFFICIAL_COLOR[a.river]))
+    if a.watch:
+        out.append(("Flash-flood watch", LEVEL_COLOR["Warning"]))
+    elif a.met:
+        out.append(("MetMalaysia warning", "#475467"))
+    return "".join(f'<span class="badge" style="color:{c};border-color:{c}">{t}</span>' for t, c in out)
+
+
+def district_list(df, alerts=None):
     rows = []
     for _, r in df.sort_values("index", ascending=False).iterrows():
-        rows.append(f'<tr><td><div class="dname">{r.district}</div><div class="dstate">{r.state}</div></td>'
+        a = alerts.loc[r.unit_id] if alerts is not None and r.unit_id in alerts.index else None
+        rows.append(f'<tr><td><div class="dname">{r.district}</div><div class="dstate">{r.state}</div>'
+                    f'<div>{badges(a)}</div></td>'
                     f'<td style="width:96px">{chip(r.level)}</td>'
                     f'<td style="width:34%"><div class="bar"><div style="width:{r["index"]:.0f}%;'
                     f'background:{LEVEL_COLOR[r.level]}"></div></div></td>'
@@ -233,7 +256,7 @@ def district_list(df):
     st.markdown(f'<table class="dlist">{"".join(rows)}</table>', unsafe_allow_html=True)
 
 
-def risk_map(df, height=560, zoom=6.35):
+def risk_map(df, height=560, zoom=6.35, alerts=None):
     chance = calibrated(df.p, df.region, T["calibration_map"]) if "p" in df else pd.Series(np.nan, index=df.index)
     df = df.assign(level=pd.Categorical(df.level, LEVELS), risk=np.floor(df["index"]).astype(int),
                    chance=(chance * 100).round(0).map(lambda v: "-" if pd.isna(v) else f"{v:.0f}%"))
@@ -244,6 +267,14 @@ def risk_map(df, height=560, zoom=6.35):
                             map_style="carto-positron", zoom=zoom, center={"lat": 4.45, "lon": 102.2},
                             opacity=0.78, height=height)
     fig.update_traces(marker_line_color="white", marker_line_width=1.2)
+    if alerts is not None and len(alerts):
+        a = alerts[alerts.top.notna()].join(T["unit_static"].set_index("unit_id")[["lat", "lon", "district"]])
+        if len(a):
+            fig.add_scattermap(lat=a.lat, lon=a.lon, mode="markers", hovertext=a.district + "<br>" + a.why,
+                               hoverinfo="text", showlegend=False,
+                               marker=dict(size=17, color=[OFFICIAL_COLOR[t] for t in a.top], opacity=0.95))
+            fig.add_scattermap(lat=a.lat, lon=a.lon, mode="markers", hoverinfo="skip", showlegend=False,
+                               marker=dict(size=7, color="white"))
     fig.update_layout(margin=dict(l=0, r=0, t=0, b=0), showlegend=False)
     return fig
 
@@ -297,6 +328,10 @@ def load():
         t[n] = pd.read_csv(f) if f.exists() else pd.DataFrame()
     f = APP / "daily_since_2025.csv"                 # written twice a day by daily_update.py (GitHub Action)
     daily = pd.read_csv(f, parse_dates=["date"]) if f.exists() else pd.DataFrame()
+    raw = APP / "daily_raw_since_2025.csv"
+    if not daily.empty and raw.exists() and "rain_max_3h_mm" not in daily:
+        daily = daily.merge(pd.read_csv(raw, usecols=["date", "unit_id", "rain_max_3h_mm"], parse_dates=["date"]),
+                            on=["date", "unit_id"], how="left")
     if not daily.empty:
         daily["chance"] = calibrated(daily.p, daily.region, t["calibration_map"])
         daily["split"] = "after_2024"
@@ -367,6 +402,45 @@ def live_outlook():
         return None, str(e)
 
 
+# Flash-flood watch (Klang Valley): a rule on the forecast rain, separate from the model. The gridded rain data
+# smooths short storms, so the limits are low: they were set on the 2025-26 Klang Valley flood days, where this rule
+# was met on 16 of 26 flood days and on about 1 day in 5 overall (see Model results -> New data, 2025-26).
+FLASH_3H_MM, FLASH_DAY_MM = 6, 15
+
+
+def flash_rule(rain_day, rain_3h):
+    return (rain_3h >= FLASH_3H_MM) | (rain_day >= FLASH_DAY_MM)
+
+
+def official_alerts(f, today, show_day):
+    """One row per study district with an official alert now or a flash-flood watch: JPS river level (now),
+    MetMalaysia land warnings (now), and the Klang Valley flash-flood watch (MetMalaysia thunderstorm or rain
+    warning now, or forecast heavy rain today or on the day shown). Kept apart from the model's risk."""
+    rv, warned = river_now(), official.warned_units(met_warnings())
+    sm = rv[1].set_index("unit_id") if rv is not None else pd.DataFrame(columns=["worst", "worst_station"])
+    rows = []
+    for u in T["unit_static"].unit_id:
+        river = sm.worst.get(u) if u in sm.index else None
+        met = warned.get(u, [])
+        why = []
+        if river in ("Alert", "Warning", "Danger"):
+            why.append(f"JPS river {river} at {sm.worst_station.get(u)}")
+        if met:
+            why.append("MetMalaysia: " + ", ".join(sorted(set(met))))
+        watch = False
+        if u[0] in "WL":                                      # Klang Valley
+            heavy = f[(f.unit_id == u) & f.date.isin([today, show_day])]
+            heavy = heavy[flash_rule(heavy.rain_mm, heavy.rain_max_3h_mm)]
+            if len(heavy):
+                r = heavy.iloc[-1]
+                why.append(f"heavy rain forecast {r.date:%a %d %b} ({r.rain_mm:.0f} mm, up to {r.rain_max_3h_mm:.0f} mm in 3 h)")
+            watch = bool(met) or len(heavy) > 0
+        top = ("Danger" if river == "Danger" else "Warning" if river == "Warning" or watch
+               else "Alert" if river == "Alert" or met else None)
+        rows.append(dict(unit_id=u, river=river, met=bool(met), watch=watch, top=top, why="<br>".join(why)))
+    return pd.DataFrame(rows).set_index("unit_id")
+
+
 PRED, T, CFG, DISTRICTS = load()
 STATE = PRED.drop_duplicates("unit_id").set_index("unit_id").state
 # 2010-2024 (model evaluation data) followed by the daily 2025+ data: used where users pick a date, never for metrics
@@ -411,13 +485,23 @@ def page_dashboard():
                         f'dated, reviewed flood reports.</div>', unsafe_allow_html=True)
     cur["state"] = cur.unit_id.map(STATE)
     cur["flow"] = cur.discharge_ratio_to_median
+    alerts = official_alerts(f, meta["today"], base + pd.Timedelta(days=1)) if mode == "Live" else None
 
     counts = cur.level.value_counts().reindex(LEVELS, fill_value=0)
     wet = cur.loc[cur.rain_7d_mm.idxmax()]
-    kpis([("Danger", f'<span style="color:{LEVEL_COLOR["Danger"]}">{counts["Danger"]}</span>', "districts"),
-          ("Warning", f'<span style="color:{LEVEL_COLOR["Warning"]}">{counts["Warning"]}</span>', "districts"),
-          ("Wettest week", f"{wet.rain_7d_mm:.0f} mm", wet.district),
-          ("Rivers running high", int((cur.flow >= 2).sum()), "at twice normal flow or more")])
+    tiles = [("Danger", f'<span style="color:{LEVEL_COLOR["Danger"]}">{counts["Danger"]}</span>', "districts, model"),
+             ("Warning", f'<span style="color:{LEVEL_COLOR["Warning"]}">{counts["Warning"]}</span>', "districts, model")]
+    if alerts is not None:
+        n_off = int(alerts.top.notna().sum())
+        n_watch = int(alerts.watch.sum())
+        tiles += [("Official alerts now", f'<span style="color:{OFFICIAL_COLOR["Danger"] if n_off else INK}">{n_off}</span>',
+                   "districts, JPS or MetMalaysia"),
+                  ("Flash-flood watch", f'<span style="color:{LEVEL_COLOR["Warning"] if n_watch else INK}">{n_watch}</span>',
+                   "of 7 Klang Valley districts")]
+    tiles += [("Wettest week", f"{wet.rain_7d_mm:.0f} mm", wet.district)]
+    if alerts is None:
+        tiles += [("Rivers running high", int((cur.flow >= 2).sum()), "at twice normal flow or more")]
+    kpis(tiles)
     st.write("")
     if mode == "Live":
         warn = met_warnings()
@@ -453,16 +537,23 @@ def page_dashboard():
             else:
                 st.markdown(f'<div class="small">JPS river levels: all {int(sm.stations.sum())} reporting stations in '
                             f'the study districts are Normal ({when}).</div>', unsafe_allow_html=True)
+        if alerts.top.notna().any():
+            st.markdown(
+                '<div class="small" style="margin-top:6px"><span class="ring"></span><b>Rings on the map</b> are '
+                'official alerts now (JPS river levels, MetMalaysia warnings) and the Klang Valley flash-flood watch. '
+                "The colours are the model's next-day risk. " 'The model was built for monsoon floods that build up '
+                'over days. Flash floods from a one- or two-hour storm do not show in its daily rain data, so for '
+                'those follow the rings and the official warnings.</div>', unsafe_allow_html=True)
         st.write("")
 
     left, right = st.columns([7, 5], gap="medium")
     with left, card("map"):
         st.markdown(f'<div class="section">Risk map</div><div class="hint">{stamp}</div>{legend()}',
                     unsafe_allow_html=True)
-        chart(risk_map(cur, height=540))
+        chart(risk_map(cur, height=540, alerts=alerts))
     with right, card("list"):
         section("Districts", "Risk index 0–100. 50 = the model's alarm point.")
-        district_list(cur)
+        district_list(cur, alerts)
 
     st.write("")
     with card("detail"):
@@ -621,8 +712,8 @@ def page_events():
 
 def page_results():
     title("Model results", "How well the model predicts floods, and what drives its predictions")
-    t1, t2, t5, t6, t3, t4 = st.tabs(["Accuracy", "Fair testing", "Reliability", "Early warning", "Flood drivers",
-                                      "Full tables"])
+    t1, t2, t5, t6, t7, t3, t4 = st.tabs(["Accuracy", "Fair testing", "Reliability", "Early warning",
+                                          "New data, 2025–26", "Flood drivers", "Full tables"])
     sig = T["significance"]
     pooled = T["cv_metrics"][T["cv_metrics"].fold.astype(str) == "pooled"].copy()
     pooled["Model"] = pooled.model.map(MODEL_NAMES)
@@ -836,6 +927,69 @@ def page_results():
                                 f'{r.f1_gain:+.2f} F1 (95% range {r.f1_gain_lo:+.2f} to {r.f1_gain_hi:+.2f}, '
                                 f'p {fmt_p(r.p_f1_not_better)}) and {r.pr_auc_gain:+.2f} PR-AUC '
                                 f'(p {fmt_p(r.p_pr_auc_not_better)}).</div>', unsafe_allow_html=True)
+
+    with t7:
+        page_new_data()
+
+
+def page_new_data():
+    """Out-of-sample check on 2025-26: the model was frozen at the end of 2024 and never saw these days."""
+    d = T["daily"]
+    if d.empty:
+        st.info("No 2025–26 data yet.")
+        return
+    d = d.assign(area=np.where(d.unit_id.str[0].isin(["W", "L"]), "Klang Valley", "East coast"))
+    rows = []
+    for area, g in d.groupby("area"):
+        fl, al = g[g.flood_next_day == 1], g[g["index"] >= 50]
+        rows.append({"Area": area, "Flood days reported": len(fl), "Alarm the day before": int((fl["index"] >= 50).sum()),
+                     "Alarm days": len(al), "Alarms followed by a reported flood": int((al.flood_next_day == 1).sum())})
+    tab = pd.DataFrame(rows).set_index("Area")
+    kv = d[d.area == "Klang Valley"]
+    watch = flash_rule(kv.rain_mm, kv.rain_max_3h_mm) if "rain_max_3h_mm" in kv else pd.Series(False, index=kv.index)
+    w_hit, w_n = int((watch & (kv.flood == 1)).sum()), int(kv.flood.sum())
+    e, k = tab.loc["East coast"], tab.loc["Klang Valley"]
+    kpis([("East coast floods", f'{e["Alarm the day before"]} of {e["Flood days reported"]}', "flood days with an alarm the day before"),
+          ("Klang Valley floods", f'{k["Alarm the day before"]} of {k["Flood days reported"]}', "flood days with an alarm the day before"),
+          ("Flash-flood watch", f"{w_hit} of {w_n}", "Klang Valley flood days, rain part of the watch"),
+          ("Watch days", f"{watch.mean():.0%}", "of Klang Valley district-days")])
+    st.write("")
+    a, b = st.columns([3, 2], gap="medium")
+    with a, card("new-table"):
+        section("Model on days it never saw",
+                f"{d.date.min():%b %Y} to {d.date.max():%b %Y}, frozen 2024 model, observed weather")
+        st.dataframe(tab.reset_index(), hide_index=True, width="stretch")
+        st.markdown(
+            '<div class="small">Flood days are the reviewed reports in <code>recent_flood_reports.csv</code>. '
+            'Small floods are often not reported, so "alarms followed by a reported flood" is a lower bound.</div>',
+            unsafe_allow_html=True)
+    with b, card("new-read"):
+        section("What this means")
+        st.markdown(
+            "- **East coast (monsoon floods):** rain builds up over days and the rivers rise slowly. The model sees "
+            "that in its daily data and raised an alarm the day before most flood days.\n"
+            "- **Klang Valley (flash floods):** most floods come from a storm of one or two hours over a city. "
+            "District-average daily rain smooths that away. On Shah Alam's flood days the data shows only "
+            "10–30 mm for the day and about 3–4 mm in the wettest hour, so the model stays low. This matches its "
+            "2010–24 results (\"West coast: no method works well yet\").\n"
+            f"- **Flash-flood watch:** a simple rule, shown on the dashboard, flags Klang Valley days with forecast "
+            f"rain of at least {FLASH_DAY_MM} mm, or {FLASH_3H_MM} mm in 3 hours, or a MetMalaysia "
+            "thunderstorm or rain warning for the district. It is broad: the rain part alone covered most flood days but "
+            "is on about 1 day in 5 (past MetMalaysia warnings are not archived, so they are not in these counts). It sits next to the official JPS river levels, not inside the model.")
+    st.write("")
+    with card("new-days"):
+        section("Every reported flood day since 2025", "Model risk index on the day before (alarm at 50)")
+        fl = d[d.flood == 1].sort_values("date", ascending=False)
+        prev = d.set_index(["unit_id", "date"])["index"]
+        fl = fl.assign(prev=[prev.get((u, t - pd.Timedelta(days=1)), np.nan) for u, t in zip(fl.unit_id, fl.date)])
+        show = pd.DataFrame({"Date": fl.date.dt.strftime("%d %b %Y"), "District": fl.district, "Area": fl.area,
+                             "Rain that day (mm)": fl.rain_mm.round(1),
+                             "Risk the day before": fl.prev.round(0),
+                             "Alarm": np.where(fl.prev >= 50, "Yes", "No")})
+        if "rain_max_3h_mm" in fl:
+            show["Flash-flood watch"] = np.where(fl.area == "Klang Valley",
+                                                 np.where(flash_rule(fl.rain_mm, fl.rain_max_3h_mm), "Yes", "No"), "-")
+        st.dataframe(show, hide_index=True, width="stretch", height=360)
 
 
 def page_data_quality():

@@ -143,3 +143,42 @@ def river_summary(levels):
 
 WHEN = {"sepanjang hari": "all day", "petang dan malam": "afternoon and night", "pagi dan petang": "morning and afternoon",
         "pagi": "morning", "petang": "afternoon", "malam": "night", "tiada": "", "pagi dan malam": "morning and night"}
+
+
+# ------------------------------------------------------------------------------ warnings by district
+# study district id -> (state, the district name MetMalaysia uses in its warning text)
+WARN_PLACES = {"K01": ("Kelantan", "Kota Bharu"), "K02": ("Kelantan", "Pasir Mas"), "K03": ("Kelantan", "Tanah Merah"),
+               "K04": ("Kelantan", "Machang"), "K05": ("Kelantan", "Kuala Krai"), "K06": ("Kelantan", "Gua Musang"),
+               "T01": ("Terengganu", "Kuala Terengganu"), "T02": ("Terengganu", "Hulu Terengganu"),
+               "T03": ("Terengganu", "Dungun"), "T04": ("Terengganu", "Besut"), "W01": ("Selangor", "Klang"),
+               "W02": ("Selangor", "Petaling"), "W03": ("Kuala Lumpur", "Kuala Lumpur"), "W04": ("Selangor", "Gombak"),
+               "L01": ("Selangor", "Hulu Langat"), "L02": ("Selangor", "Sepang"), "L03": ("Selangor", "Kuala Langat")}
+
+
+def _state_part(text, state):
+    """The part of a warning that covers one state: None if the state is not named, '' if the whole state is
+    covered, otherwise the district list in brackets after the state's name."""
+    import re
+    m = re.search(rf"{re.escape(state)}\s*(\(([^)]*)\))?", text, flags=re.I)
+    if not m:
+        return None
+    return m.group(2) or ""
+
+
+def warned_units(warn):
+    """{unit_id: [warning titles]} for land warnings (thunderstorms, heavy or continuous rain) that name a study
+    district or its whole state. Sea warnings are skipped."""
+    out = {}
+    if warn is None or len(warn) == 0:
+        return out
+    for _, w in warn.iterrows():
+        if "sea" in str(w.title).lower():
+            continue
+        text = f"{w.heading} {w.text}"
+        for u, (state, name) in WARN_PLACES.items():
+            part = _state_part(text, state)
+            if part is None:
+                continue
+            if state == "Kuala Lumpur" or part == "" or name.lower() in part.lower():
+                out.setdefault(u, []).append(str(w.title))
+    return out

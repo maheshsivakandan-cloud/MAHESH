@@ -5,12 +5,13 @@ Run by .github/workflows/keep-awake.yml every 4 hours.
 
     python scripts/keep_awake.py [URL]
 """
+import os
 import sys
 import time
 
 from playwright.sync_api import sync_playwright
 
-URL = sys.argv[1] if len(sys.argv) > 1 else "https://malaysia-flood-risk-dashboard.streamlit.app/"
+URL = sys.argv[1] if len(sys.argv) > 1 else os.environ.get("APP_URL", "")
 WAKE_TEXT = "get this app back up"          # button on Streamlit's "This app has gone to sleep" page
 READY_TEXT = "Flood Risk Outlook"
 

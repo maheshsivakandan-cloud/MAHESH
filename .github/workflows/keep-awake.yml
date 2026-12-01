@@ -1,5 +1,6 @@
 # Streamlit Community Cloud puts apps to sleep after about 12 hours without visitors. This opens the live site
 # every 4 hours in a headless browser (and clicks "wake up" if it is asleep), so visitors never find it asleep.
+# The address comes from the repository variable APP_URL (Settings -> Secrets and variables -> Actions -> Variables).
 name: Keep app awake
 
 on:
@@ -24,4 +25,12 @@ jobs:
           python -m playwright install --with-deps chromium
 
       - name: Visit the app
-        run: python scripts/keep_awake.py https://malaysia-flood-risk-dashboard.streamlit.app/
+        env:
+          # the original copy of this project keeps its old address until APP_URL is set there
+          APP_URL: ${{ vars.APP_URL || (github.repository == 'NITIYAHSELVAN/malaysia-flood-risk-dashboard' && 'https://malaysia-flood-risk-dashboard.streamlit.app/' || '') }}
+        run: |
+          if [ -z "$APP_URL" ]; then
+            echo "APP_URL is not set: add it under Settings -> Secrets and variables -> Actions -> Variables"
+            exit 0
+          fi
+          python scripts/keep_awake.py "$APP_URL"

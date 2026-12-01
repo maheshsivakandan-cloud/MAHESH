@@ -26,8 +26,11 @@ jobs:
 
       - name: Visit the app
         env:
-          # the original copy of this project keeps its old address until APP_URL is set there
-          APP_URL: ${{ vars.APP_URL || (github.repository == 'NITIYAHSELVAN/malaysia-flood-risk-dashboard' && 'https://malaysia-flood-risk-dashboard.streamlit.app/' || '') }}
+          # each copy of this project has its own site; the APP_URL repository variable overrides these
+          APP_URL: ${{ vars.APP_URL
+            || (github.repository == 'maheshsivakandan-cloud/MAHESH' && 'https://malaysia-flood-risk.streamlit.app/')
+            || (github.repository == 'NITIYAHSELVAN/malaysia-flood-risk-dashboard' && 'https://malaysia-flood-risk-dashboard.streamlit.app/')
+            || '' }}
         run: |
           if [ -z "$APP_URL" ]; then
             echo "APP_URL is not set: add it under Settings -> Secrets and variables -> Actions -> Variables"

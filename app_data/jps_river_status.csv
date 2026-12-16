@@ -962,3 +962,20 @@ date,checked_at,unit_id,district,stations,alert_or_above,worst,worst_station,wor
 2026-12-16,2026-12-16 19:50,W02,Petaling (Shah Alam),16,0,Normal,Sg. Bakul di Kg. Budiman,6.24,8.0,
 2026-12-16,2026-12-16 19:50,W03,Kuala Lumpur,44,0,Normal,Sg. Keroh di Taman Cuepacs (F2),38.23,40.0,
 2026-12-16,2026-12-16 19:50,W04,Gombak,13,0,Normal,Sg. Batu di Saluran Masuk Empangan Batu (F2),104.5,106.0,
+2026-12-17,2026-12-17 05:19,K01,Kota Bharu,3,0,Normal,Sg. Kelantan di Kuala Besar (F1),0.78,1.85,
+2026-12-17,2026-12-17 05:19,K02,Pasir Mas,4,1,Alert,Sg. Golok di Rantau Panjang (F1),7.23,9.0,"Sg. Golok di Rantau Panjang (F1) 7.23 m (Alert, danger 9.00 m)"
+2026-12-17,2026-12-17 05:19,K03,Tanah Merah,4,0,Normal,Sg. Golok di Kg. Jenob (F1),19.49,23.5,
+2026-12-17,2026-12-17 05:19,K04,Machang,1,0,Normal,Sg. Kelantan di Kg. Temangan (F1),11.44,17.5,
+2026-12-17,2026-12-17 05:19,K05,Kuala Krai,6,0,Normal,Sg. Kelantan di Kuala Krai (F1),19.8,25.0,
+2026-12-17,2026-12-17 05:19,K06,Gua Musang,8,0,Normal,Sg. Galas di Kg. Lembaga (RHN),82.85,87.0,
+2026-12-17,2026-12-17 05:19,L01,Hulu Langat (Kajang),23,0,Normal,"Sg. Langat di Batu 12, Hulu Langat (F2)",41.14,42.4,
+2026-12-17,2026-12-17 05:19,L02,Sepang,12,0,Normal,Sg. Sepang di Kunci Air Murni (F2),0.04,1.0,
+2026-12-17,2026-12-17 05:19,L03,Kuala Langat (Banting),6,0,Normal,P/A Kg. Teluk Pulai,0.85,1.9,
+2026-12-17,2026-12-17 05:19,T01,Kuala Terengganu,4,1,Alert,Sg. Terengganu di Rumah Pam Pulau Bahagia (F1),2.46,4.0,"Sg. Terengganu di Rumah Pam Pulau Bahagia (F1) 2.46 m (Alert, danger 4.00 m)"
+2026-12-17,2026-12-17 05:19,T02,Hulu Terengganu,10,0,Normal,Sg. Tersat di Kg. Sekayu (F1),18.79,21.0,
+2026-12-17,2026-12-17 05:19,T03,Dungun,6,0,Normal,Sg. Dungun di Jambatan Paka (F2),1.13,3.5,
+2026-12-17,2026-12-17 05:19,T04,Besut,5,0,Normal,Sg. Besut di Jambatan Keruak (F2),32.57,35.0,
+2026-12-17,2026-12-17 05:19,W01,Klang,6,1,Alert,Sg. Klang di Selat Muara Klang (F2),2.49,3.0,"Sg. Klang di Selat Muara Klang (F2) 2.49 m (Alert, danger 3.00 m)"
+2026-12-17,2026-12-17 05:19,W02,Petaling (Shah Alam),15,0,Normal,Sg. Bakul di Kg. Budiman,6.12,8.0,
+2026-12-17,2026-12-17 05:19,W03,Kuala Lumpur,44,0,Normal,Sg. Keroh di Taman Cuepacs (F2),38.19,40.0,
+2026-12-17,2026-12-17 05:19,W04,Gombak,13,0,Normal,Sg. Batu di Saluran Masuk Empangan Batu (F2),104.5,106.0,

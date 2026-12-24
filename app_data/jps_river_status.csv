@@ -1231,3 +1231,19 @@ date,checked_at,unit_id,district,stations,alert_or_above,worst,worst_station,wor
 2026-12-24,2026-12-24 14:29,W02,Petaling (Shah Alam),17,0,Normal,Sg. Bakul di Kg. Budiman,6.67,8.0,
 2026-12-24,2026-12-24 14:29,W03,Kuala Lumpur,45,0,Normal,Empangan Klang (F2),95.32,97.0,
 2026-12-24,2026-12-24 14:29,W04,Gombak,13,0,Normal,Sg. Batu di Saluran Masuk Empangan Batu (F2),104.5,106.0,
+2026-12-25,2026-12-25 03:06,K01,Kota Bharu,3,0,Normal,Sg. Kelantan di Kuala Besar (F1),0.78,1.85,
+2026-12-25,2026-12-25 03:06,K02,Pasir Mas,4,1,Warning,Sg. Golok di Rantau Panjang (F1),8.14,9.0,"Sg. Golok di Rantau Panjang (F1) 8.14 m (Warning, danger 9.00 m)"
+2026-12-25,2026-12-25 03:06,K03,Tanah Merah,4,0,Normal,Sg. Golok di Kg. Jenob (F1),19.9,23.5,
+2026-12-25,2026-12-25 03:06,K05,Kuala Krai,7,1,Alert,Sg. Kelantan di Kuala Krai (F1),20.25,25.0,"Sg. Kelantan di Kuala Krai (F1) 20.25 m (Alert, danger 25.00 m)"
+2026-12-25,2026-12-25 03:06,K06,Gua Musang,8,0,Normal,Sg. Galas di Kg. Lembaga (RHN),82.56,87.0,
+2026-12-25,2026-12-25 03:06,L01,Hulu Langat (Kajang),23,0,Normal,"Sg. Langat di Batu 12, Hulu Langat (F2)",41.15,42.4,
+2026-12-25,2026-12-25 03:06,L02,Sepang,11,1,Alert,Sg. Labu di Kg. Labu Lanjut (F2),5.01,5.8,"Sg. Labu di Kg. Labu Lanjut (F2) 5.01 m (Alert, danger 5.80 m)"
+2026-12-25,2026-12-25 03:06,L03,Kuala Langat (Banting),5,2,Warning,Sg. Langat di Bukit Changgang,4.05,4.2,"Sg. Langat di Bkt. Changgang (F2) 4.03 m (Warning, danger 4.20 m); Sg. Langat di Bukit Changgang 4.05 m (Warning, danger 4.20 m)"
+2026-12-25,2026-12-25 03:06,T01,Kuala Terengganu,4,1,Warning,Sg. Terengganu di Rumah Pam Pulau Bahagia (F1),3.03,4.0,"Sg. Terengganu di Rumah Pam Pulau Bahagia (F1) 3.03 m (Warning, danger 4.00 m)"
+2026-12-25,2026-12-25 03:06,T02,Hulu Terengganu,11,3,Alert,Sg. Tersat di Kg. Sekayu (F1),19.82,21.0,"Sg. Peneh di Felda Mengkawang 36.80 m (Alert, danger 38.50 m); Sg. Tersat di Kg. Sekayu (F1) 19.82 m (Alert, danger 21.00 m); Sg. Telemong di Kuala Ping (F1) 18.06 m (Alert, danger 19.70 m)"
+2026-12-25,2026-12-25 03:06,T03,Dungun,10,1,Alert,Sg. Paka di Jambatan Lorisda (F2),18.5,24.0,"Sg. Paka di Jambatan Lorisda (F2) 18.50 m (Alert, danger 24.00 m)"
+2026-12-25,2026-12-25 03:06,T04,Besut,8,2,Alert,Sg. Besut di Jambatan Keruak (F2),33.8,35.0,"Sg. Besut di Jambatan Keruak 33.43 m (Alert, danger 35.00 m); Sg. Besut di Jambatan Keruak (F2) 33.80 m (Alert, danger 35.00 m)"
+2026-12-25,2026-12-25 03:06,W01,Klang,11,1,Alert,Sg. Klang di Selat Muara Klang (F2),2.49,3.0,"Sg. Klang di Selat Muara Klang (F2) 2.49 m (Alert, danger 3.00 m)"
+2026-12-25,2026-12-25 03:06,W02,Petaling (Shah Alam),15,0,Normal,Sg. Bakul di Kg. Budiman,7.2,8.0,
+2026-12-25,2026-12-25 03:06,W03,Kuala Lumpur,45,0,Normal,Empangan Klang (F2),95.15,97.0,
+2026-12-25,2026-12-25 03:06,W04,Gombak,13,0,Normal,Sg. Batu di Saluran Masuk Empangan Batu (F2),104.5,106.0,
